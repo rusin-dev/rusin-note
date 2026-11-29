@@ -51,7 +51,7 @@ jobs:
       - name: 设置 Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.10'
+          python-version: '3.11'   # 原 3.10
 
       - name: 设置 Node
         uses: actions/setup-node@v7
@@ -79,7 +79,7 @@ jobs:
       - name: 设置 Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.10'
+          python-version: '3.11'   # 原 3.10
 
       - name: 安装依赖
         run: |
