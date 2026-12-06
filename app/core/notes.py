@@ -33,15 +33,38 @@ def is_admin_username(username: str) -> bool:
                for u in config.ADMIN_USERS)
 
 
-def validate_username(username: str) -> bool:
+def _username_format_ok(username: str) -> bool:
+    """用户名格式（长度 + 字符集）是否合法，与「能否占用」无关。"""
     if not username or len(username) > config.MAX_USERNAME_LENGTH:
+        return False
+    return bool(re.match(r'^[a-zA-Z0-9_\-]+$', username))
+
+
+def validate_username(username: str) -> bool:
+    """该用户名能否被注册/改名占用。
+
+    管理员用户名禁止公开注册/改名占用，避免抢注后直接获得管理权限——因此本函数
+    对 config.ADMIN_USERS 一律返回 False。它**只**回答「能否占用」；校验已存在
+    账号的命名空间（URL 里的 <username>）请用 validate_username_namespace。
+    """
+    if not _username_format_ok(username):
         return False
     if username.lower() in RESERVED_USERNAMES:
         return False
-    # 管理员用户名禁止公开注册/改名占用，避免抢注后直接获得管理权限
+    return not is_admin_username(username)
+
+
+def validate_username_namespace(username: str) -> bool:
+    """已存在账号的命名空间校验（笔记/图床/附件/分享等 URL 中的 <username>）。
+
+    与 validate_username 的分工：管理员名不能被注册/占用，但管理员本人登录后
+    的 `/user/<管理员名>/...` 整条业务链路必须可用，否则读写笔记、图床、附件、
+    待办等全部 400。管理员名可能同时落在 RESERVED_USERNAMES 中（如 admin），
+    故此处只要格式合法即放行；其余保留名仍然拒绝。
+    """
     if is_admin_username(username):
-        return False
-    return bool(re.match(r'^[a-zA-Z0-9_\-]+$', username))
+        return _username_format_ok(username)
+    return validate_username(username)
 
 
 def validate_note_id(note_id: str) -> bool:
@@ -60,7 +83,8 @@ def _namespace_ok(username: str) -> bool:
     if username.startswith("_orgs/"):
         org_name = username[len("_orgs/"):]
         return bool(re.match(r'^[a-zA-Z0-9_\-]+$', org_name))
-    return validate_username(username)
+    # 用命名空间校验而非「能否注册」：管理员名不能抢注，但管理员本人必须能存笔记
+    return validate_username_namespace(username)
 
 
 def read_note(username: str, note_id: str) -> str:

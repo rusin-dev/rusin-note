@@ -15,7 +15,7 @@ from app.core.extensions import limiter
 from app.core.feature_flags import require_feature
 from app.core.i18n import t
 from app.core import login_next
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.common.helpers import require_auth
 from app.apps.twofa import service
 
@@ -96,7 +96,7 @@ def _render(username, error="", setup=None, secret=None, uri=None,
 @require_feature("two_factor_auth")
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def manage_get(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     return _render(username, saved=request.args.get("saved", ""))
@@ -106,7 +106,7 @@ def manage_get(username):
 @require_feature("two_factor_auth")
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def manage_post(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     lang = getattr(g, "lang", "zh")

@@ -13,7 +13,7 @@ from app.core.notes import (
     note_exists,
     read_note,
     validate_note_id,
-    validate_username,
+    validate_username_namespace,
     write_note,
 )
 from app.core.store import (
@@ -126,7 +126,7 @@ def share_md(token):
 @require_feature("share_links")
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def shares_get(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     return _render_shares(username, error="")
@@ -137,7 +137,7 @@ def shares_get(username):
 @require_feature("share_links")
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def shares_post(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     note_id = request.form.get("note_id", "").strip()
@@ -159,7 +159,7 @@ def shares_post(username):
 @require_feature("share_links")
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def shares_delete(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     token = request.form.get("token", "").strip()

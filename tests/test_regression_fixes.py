@@ -182,6 +182,15 @@ class TestFeatureFlagDefaults:
         monkeypatch.setattr(feature_flags, "_FEATURES_CFG", {"two_factor_auth": True})
         expect(_default_of("two_factor_auth") is True, "config.json 显式值优先")
 
+    def test_every_feature_has_bilingual_label(self):
+        """管理页/统计页用 feature_<key> 取标签，缺键会直接显示原始 key"""
+        logger.info("=== 功能开关双语标签齐全 ===")
+        from app.core.feature_flags import FEATURE_KEYS
+        from app.core.i18n import STRINGS
+        for lang in ("zh", "en"):
+            missing = [k for k in FEATURE_KEYS if f"feature_{k}" not in STRINGS[lang]]
+            expect(not missing, f"{lang} 缺少功能标签：{missing}")
+
 
 class TestOrgInviteIsolation:
     """邀请码是全局键，删除与删组织都必须限定归属"""

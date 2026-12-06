@@ -15,7 +15,7 @@ from app.core.feature_flags import feature_enabled
 from app.core.i18n import t
 from app.core.logger import create_logger
 from app.core.middleware import get_current_user
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.common.helpers import require_auth
 from app.apps.oauth import service
 
@@ -170,7 +170,7 @@ def _render(username, error="", saved=""):
 @bp.route("/user/<username>/oauth", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def manage_get(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     # 即使所有 Provider 都被停用/未配置，只要存在历史绑定也应能进入解绑
@@ -184,7 +184,7 @@ def manage_get(username):
 @bp.route("/user/<username>/oauth/<provider>/unlink", methods=["POST"])
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def unlink(username, provider):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     if provider not in service.PROVIDERS:

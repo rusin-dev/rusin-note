@@ -9,7 +9,7 @@ from app.core.extensions import limiter
 from app.core.i18n import t
 from app.core.auth import hash_token
 from app.core.middleware import get_session_token
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.user.service import (
     change_password,
     get_simple_mode,
@@ -25,7 +25,7 @@ bp = Blueprint("user", __name__)
 @bp.route("/user/<username>/settings", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def user_settings_get(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     return _render_settings(username, error="", saved=request.args.get("saved", ""))
@@ -34,7 +34,7 @@ def user_settings_get(username):
 @bp.route("/user/<username>/settings", methods=["POST"])
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def user_settings_post(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     lang = getattr(g, "lang", "zh")

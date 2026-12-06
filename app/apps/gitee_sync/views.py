@@ -13,7 +13,7 @@ from app.core import config
 from app.core.extensions import csrf, limiter
 from app.core.feature_flags import feature_enabled
 from app.core.i18n import t
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.common.helpers import require_auth
 from app.apps.gitee_sync import api, service, store
 
@@ -23,7 +23,7 @@ _OAUTH_KEY = "gitee_sync_oauth"
 
 
 def _guard_user(username: str) -> None:
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     if not feature_enabled("gitee_sync"):

@@ -16,7 +16,7 @@ from app.core.extensions import limiter
 from app.core.feature_flags import require_feature
 from app.core.i18n import t
 from app.core.logger import create_logger
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.core.utils import format_note_time, format_size
 from app.apps.attachments.service import (
     attachment_content_type,
@@ -114,7 +114,7 @@ def attachment_user(username, attachment_id):
 @require_feature("note_attachments")
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def attachments_page(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     return _render_attachments(username, error="")
@@ -132,7 +132,7 @@ def attachments_upload(username):
     慢速连接（如 1KB/s）会长期占用 worker，仅靠单位时间请求数限流拦不住；
     超出并发上限时中止读取并直接返回 429 JSON（供编辑器 fetch 展示）。
     """
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     lang = getattr(g, "lang", "zh")
@@ -198,7 +198,7 @@ def attachments_upload(username):
 @require_feature("note_attachments")
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def attachments_delete(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     attachment_id = request.form.get("attachment_id", "").strip()

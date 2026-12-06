@@ -13,7 +13,7 @@ from app.core import config
 from app.core.auth import create_session, set_session_cookie
 from app.core.extensions import limiter
 from app.core.i18n import t
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.common.helpers import require_auth
 from app.apps.email import service
 
@@ -118,7 +118,7 @@ def _render(username, error="", saved="", active_kind=None):
 @bp.route("/user/<username>/email", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def manage_get(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     if not (service.is_kind_enabled("email") or service.is_kind_enabled("phone")):
@@ -129,7 +129,7 @@ def manage_get(username):
 @bp.route("/user/<username>/email", methods=["POST"])
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def manage_post(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     lang = getattr(g, "lang", "zh")

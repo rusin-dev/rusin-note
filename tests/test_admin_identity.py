@@ -8,10 +8,11 @@ from __future__ import annotations
 import logging
 
 from app.core import config
-from app.core.notes import validate_username
+from app.core.notes import validate_username, validate_username_namespace
 from app.core.store import get_user
 from support import (
-    DEFAULT_PASSWORD, csrf_of, expect, register, register_and_login,
+    DEFAULT_PASSWORD, create_note, csrf_of, expect, register,
+    register_and_login,
 )
 
 logger = logging.getLogger("rusin.tests.admin_identity")
@@ -54,3 +55,31 @@ class TestAdminIdentity:
         expect(resp.status_code != 302, "管理员改名被拒绝")
         expect(get_user("admin_user") is not None, "管理员原账号保留")
         expect(get_user("admin_renamed") is None, "新用户名未被创建")
+
+    def test_admin_username_usable_as_namespace(self, ctx, monkeypatch):
+        logger.info("=== [D] 管理员名不能抢注，但管理员本人必须能正常存笔记 ===")
+        register_and_login(ctx.client, "site_admin")
+        monkeypatch.setattr(config, "ADMIN_USERS", frozenset({"site_admin"}))
+        expect(validate_username_namespace("site_admin"),
+               "命名空间校验放行管理员名")
+        expect(not validate_username("site_admin"),
+               "「能否注册」校验仍拒绝管理员名（防抢注）")
+
+        # 列表页 / 新建笔记 / 读取笔记 / 设置页整条链路都不得 400
+        resp = ctx.client.get("/user/site_admin")
+        expect(resp.status_code == 200, "管理员笔记列表页 200")
+        note_id = create_note(ctx.client, "site_admin", "管理员笔记内容")
+        resp = ctx.client.get(f"/user/site_admin/{note_id}")
+        html = resp.get_data(as_text=True)
+        expect(resp.status_code == 200 and "管理员笔记内容" in html,
+               "管理员写入/读取笔记成功")
+        resp = ctx.client.get("/user/site_admin/settings")
+        expect(resp.status_code == 200, "管理员设置页 200")
+
+    def test_admin_name_colliding_with_reserved_still_valid(self, monkeypatch):
+        logger.info("=== [E] 管理员名与保留名重叠时命名空间仍放行 ===")
+        monkeypatch.setattr(config, "ADMIN_USERS", frozenset({"admin"}))
+        expect(validate_username_namespace("admin"),
+               "保留名 + 管理员名按命名空间放行")
+        expect(not validate_username("admin"),
+               "保留名 + 管理员名仍不可注册/占用")

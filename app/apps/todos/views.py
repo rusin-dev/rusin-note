@@ -7,7 +7,7 @@ from flask import Blueprint, abort, redirect, request
 from app.core import config
 from app.core.extensions import limiter
 from app.core.middleware import get_current_user
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.todos.service import add_user_todo, clear_done_user_todos, delete_user_todo, toggle_user_todo
 
 bp = Blueprint("todos", __name__)
@@ -19,7 +19,7 @@ def _require_auth(username: str):
 
 
 def _guard(username: str):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     _require_auth(username)
 

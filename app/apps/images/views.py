@@ -13,7 +13,7 @@ from app.core.concurrency import write_guard
 from app.core.extensions import limiter
 from app.core.feature_flags import require_feature
 from app.core.i18n import t
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.core.utils import format_note_time, format_size
 from app.apps.images.service import (
     delete_image,
@@ -60,7 +60,7 @@ def image_user(username, image_id):
 @require_feature("note_images")
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def images_page(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     return _render_images(username, error="")
@@ -72,7 +72,7 @@ def images_page(username):
 def images_upload(username):
     """编辑器粘贴/拖拽上传（multipart，file 字段 + csrf_token）：
     校验链 魔数 → 单图大小 → 用户配额，成功返回 JSON {url, name}。"""
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     lang = getattr(g, "lang", "zh")
@@ -105,7 +105,7 @@ def images_upload(username):
 @require_feature("note_images")
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def images_delete(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     image_id = request.form.get("image_id", "").strip()

@@ -21,7 +21,7 @@ from app.core.notes import (
     note_exists,
     read_note,
     search_user_notes,
-    validate_username,
+    validate_username_namespace,
     write_note,
 )
 from app.core.folders import (
@@ -73,7 +73,7 @@ def _list_view_filtered() -> bool:
 @cache.cached(timeout=config.CACHE_TIMEOUT_NOTES, make_cache_key=page_cache_key,
               unless=_list_view_filtered)
 def user_root(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     detailed = list_user_notes_detailed(username)
@@ -141,7 +141,7 @@ def user_root(username):
 @bp.route("/user/<username>/new", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def user_new(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     new_id = generate_unique_note_id(username)
@@ -154,7 +154,7 @@ def user_new(username):
 def user_export(username):
     """批量导出当前用户全部笔记：默认 ZIP（含 manifest，可还原归类），
     ?format=md 导出为单个 Markdown 文件。仅本人可导出。"""
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     fmt = (request.args.get("format") or "zip").lower()
@@ -176,7 +176,7 @@ def user_export(username):
 def user_import(username):
     """批量导入：接收 multipart 文件（.zip / .md / .txt），写入当前用户笔记。
     不覆盖既有笔记（ID 冲突自动改名），完成后带结果参数重定向回列表页。"""
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     slot = write_guard.try_acquire(username, config.MAX_CONCURRENT_WRITES)
@@ -206,7 +206,7 @@ def user_refs_search(username):
     必须注册在 /user/<username>/<note_id> 之前，否则 refs 会被当作笔记 ID。
     结果含笔记标题，不缓存（按查询词与登录用户隔离）。
     """
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     if not feature_enabled("note_refs"):
@@ -219,7 +219,7 @@ def user_refs_search(username):
 @bp.route("/user/<username>/<note_id>/", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def user_note_get(username, note_id):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     check_note_id(note_id)
     require_auth(username)
@@ -270,7 +270,7 @@ def user_note_get(username, note_id):
 @bp.route("/user/<username>/<note_id>/", methods=["POST"])
 @limiter.limit(lambda: f"{config.SAVE_RATE_MAX} per {config.SAVE_RATE_WINDOW} second")
 def user_note_post(username, note_id):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     check_note_id(note_id)
     require_auth(username)
@@ -309,7 +309,7 @@ def user_note_post(username, note_id):
 def user_note_delete(username, note_id):
     """删除笔记：编辑页与列表页的删除按钮共用。空内容即删除，
     write_note 的删除钩子会同步清理标签/文件夹/置顶。"""
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     check_note_id(note_id)
     require_auth(username)
@@ -337,7 +337,7 @@ def user_note_delete(username, note_id):
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def user_note_pin(username, note_id):
     """列表页图钉开关：切换置顶状态后回到列表页（保留 tag/folder 筛选）。"""
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     check_note_id(note_id)
     require_auth(username)
@@ -358,7 +358,7 @@ def user_note_pin(username, note_id):
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 @cache.cached(timeout=config.CACHE_TIMEOUT_NOTES, make_cache_key=page_cache_key)
 def user_md(username, note_id):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     check_note_id(note_id)
     require_auth(username)

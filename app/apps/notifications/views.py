@@ -3,7 +3,7 @@ from flask import Blueprint, abort, jsonify, redirect, render_template, request,
 
 from app.core import config
 from app.core.extensions import limiter
-from app.core.notes import validate_username
+from app.core.notes import validate_username_namespace
 from app.apps.common.helpers import require_auth
 from app.apps.notifications import service
 
@@ -13,7 +13,7 @@ bp = Blueprint("notifications", __name__)
 @bp.route("/user/<username>/notifications", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def notifications_get(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     items = service.list_for_user(username)
@@ -28,7 +28,7 @@ def notifications_get(username):
 @bp.route("/user/<username>/notifications/read", methods=["POST"])
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def notifications_read(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     if request.form.get("all") == "1":
@@ -41,7 +41,7 @@ def notifications_read(username):
 @bp.route("/user/<username>/notifications/unread", methods=["GET"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def notifications_unread(username):
-    if not validate_username(username):
+    if not validate_username_namespace(username):
         abort(400)
     require_auth(username)
     return jsonify({"count": service.unread_count(username)})

@@ -92,7 +92,7 @@ upstash 后端所有键统一加 `rusin:` 前缀；memory 后端 get/set 带 dee
 | `auth.py` | PBKDF2-HMAC-SHA256 密码哈希（兼容旧单轮 SHA-256 可验证、登录后自然升级）、会话 token 生成/校验（存哈希）、过期会话清理、密码复杂度检查；跨 App 共享的登录 Cookie 助手 `set_session_cookie`/`clear_session_cookie` |
 | `totp.py` | **纯标准库 RFC 6238 TOTP**：`generate_secret` / `generate_code` / `match_step`（返回命中时间步）/ `verify_code` / `provisioning_uri` / `generate_recovery_codes` / `hash_recovery_code`（无 pyotp 依赖） |
 | `cleanup.py` | 后台清理任务注册表（依赖倒置）：各 App 用 `register_cleanup(fn)` 注册，内核 `background`/`middleware` 调用 `run_cleanups()`，避免 core → app 反向依赖 |
-| `notes.py` | 笔记读写走 `storage` 后端（无路径穿越代码——校验交给 `validate_username`/`validate_note_id` 正则）、ID/用户名校验（含保留名单）、`note_exists`、统计（30s TTL 缓存）、随机 ID 生成、过期笔记清理 |
+| `notes.py` | 笔记读写走 `storage` 后端（无路径穿越代码——校验交给 `validate_username_namespace`/`validate_note_id` 正则）、ID/用户名校验（`validate_username` 只管「能否注册/改名占用」，因此拒绝管理员名；`validate_username_namespace` 校验已存在账号的 URL 命名空间，管理员名放行，含保留名单）、`note_exists`、统计（30s TTL 缓存）、随机 ID 生成、过期笔记清理 |
 | `tags.py` / `folders.py` / `pins.py` | 笔记标签 / 文件夹（`/` 分层单归属，`build_folder_tree` 建树）/ 置顶；三者结构一致：内存缓存 + `storage.lock` 内重读合并 + 整值写回 KV（`note_tags`/`note_folders`/`note_pins`），并提供 `rename_user_*` 供改用户名迁移 |
 | `apps/todos/service.py` | 首页工作台待办：KV 键 `todos`，`{username: [{id, text, done, created_at}]}`，受 `todos.max_items`/`max_length` 约束，写路径同上 |
 | `apps/images/service.py` / `apps/attachments/service.py` | 图床与附件的校验/配额/存取：图片魔数嗅探（PNG/JPEG/GIF/WebP，不依赖 Pillow）、扩展名黑名单（`attachments.blocked_extensions`，配置值不带前导点、代码自动补 `.`）、单文件/单笔记/用户三级配额、`note_attachment_usage` 按笔记内容统计已引用附件；附件下载/上传经 `concurrency.py` 的 `download_guard`/`upload_guard` 闸门（见下方安全约定） |
