@@ -166,13 +166,34 @@ def create_app() -> Flask:
 
 
 def register_error_handlers(app: Flask) -> None:
+    """v2.0 错误处理：``/api/`` 一律 JSON，其余沿用旧版 HTML 错误页。
+
+    单页应用通过 fetch 调用接口，若返回 HTML 错误页会导致前端解析失败并给出
+    误导性提示；因此这里按前缀分流，接口侧始终返回统一信封。
+    """
     from flask import g, jsonify, make_response, request
 
     from flask_wtf.csrf import CSRFError
     from app.core.i18n import t
 
+    def _is_api() -> bool:
+        return request.path.startswith("/api/")
+
+    def _api_error(status: int, message: str = "", code: str = ""):
+        lang = getattr(g, "lang", "zh")
+        if not message:
+            message = t(lang, "err_too_many_requests") if status == 429 else "请求失败"
+        resp = jsonify({"ok": False, "error": message,
+                        "code": code or f"http_{status}"})
+        if status == 429:
+            resp.headers["Retry-After"] = "1"
+        return resp, status
+
     @app.errorhandler(CSRFError)
     def err_csrf(e):
+        if _is_api():
+            lang = getattr(g, "lang", "zh")
+            return _api_error(400, t(lang, "err_csrf"), "csrf")
         if request.path.startswith("/user/") and request.method == "POST":
             lang = getattr(g, "lang", "zh")
             return jsonify({"error": t(lang, "err_csrf")}), 400
@@ -181,50 +202,54 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(400)
     def err_400(e):
+        if _is_api():
+            return _api_error(400, str(getattr(e, "description", "") or ""), "bad_request")
         return render_template("errors/400.html",
                                message=str(getattr(e, "description", "Bad Request"))), 400
 
     @app.errorhandler(401)
     def err_401(e):
-        shares = False
-        from flask import request
-        if request.path.startswith("/user/") and "/shares" in request.path:
-            shares = True
-        # 附件下载等场景会带 description 说明具体原因（默认页面文案不带）
+        if _is_api():
+            lang = getattr(g, "lang", "zh")
+            return _api_error(401, t(lang, "err_login_required"), "unauthorized")
+        shares = bool(request.path.startswith("/user/") and "/shares" in request.path)
         return render_template("errors/401.html", shares=shares,
                                message=str(getattr(e, "description", "") or "")), 401
 
     @app.errorhandler(403)
     def err_403(e):
+        if _is_api():
+            return _api_error(403, str(getattr(e, "description", "") or ""), "forbidden")
         return render_template("errors/400.html",
                                message=str(getattr(e, "description", "Forbidden"))), 403
 
     @app.errorhandler(404)
     def err_404(e):
+        if _is_api():
+            return _api_error(404, "Not Found", "not_found")
         return render_template("errors/404.html"), 404
 
     @app.errorhandler(413)
     def err_413(e):
+        if _is_api():
+            lang = getattr(g, "lang", "zh")
+            from app.core import config as app_config
+            return _api_error(413, t(lang, "err_file_too_large",
+                                     max=app_config.MAX_ATTACHMENT_SIZE_KB), "too_large")
         if request.path.startswith("/user/") and request.method == "POST":
             lang = getattr(g, "lang", "zh")
             from app.core import config as app_config
-            return jsonify({"error": t(lang, "err_file_too_large", max=app_config.MAX_ATTACHMENT_SIZE_KB)}), 413
+            return jsonify({"error": t(lang, "err_file_too_large",
+                                       max=app_config.MAX_ATTACHMENT_SIZE_KB)}), 413
         return render_template("errors/400.html", message="Request body too large"), 413
 
     @app.errorhandler(429)
     def err_429(e):
-        """429 响应：附件上传接口返回 JSON（编辑器 fetch 需要），其余返回错误页。
-
-        ``Retry-After`` 提示客户端稍后重试；错误页文案取自
-        ``abort(429, description=...)``（如「单用户同时下载过多」，限流触发时可能为空）。
-        """
+        """429 响应：接口与附件上传返回 JSON（前端需展示具体原因），其余返回错误页。"""
         lang = getattr(g, "lang", "zh")
-        if (request.method == "POST" and request.path.startswith("/user/")
-                and request.path.endswith("/attachments")):
-            # 编辑器/管理页用 fetch 上传，限流触发时也必须是 JSON 才能展示原因
-            resp = jsonify({"error": t(lang, "err_too_many_requests")})
-            resp.headers["Retry-After"] = "1"
-            return resp, 429
+        if _is_api() or (request.method == "POST" and request.path.startswith("/user/")
+                         and request.path.endswith("/attachments")):
+            return _api_error(429, t(lang, "err_too_many_requests"), "rate_limited")
         message = str(getattr(e, "description", "") or "")
         resp = make_response(render_template("errors/429.html", message=message), 429)
         resp.headers["Retry-After"] = "1"
@@ -232,4 +257,8 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(500)
     def err_500(e):
+        # 接口错误也落一份带堆栈的日志：data/log 的专用 logger 此前完全没有记录
+        logger.exception("未处理异常: %s %s", request.method, request.path)
+        if _is_api():
+            return _api_error(500, "服务器内部错误", "server_error")
         return render_template("errors/500.html"), 500

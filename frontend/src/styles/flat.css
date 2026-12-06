@@ -1,0 +1,156 @@
+/* ==========================================================================
+   扁平化表面（html[data-ui-surface='flat']）
+   —— 与源站 `flat-surface.css` 同一思路：导航凹陷、阅读区平整、去掉发光与投影，
+      用分隔线而不是卡片阴影来表达层级。令牌侧的压平（渐变/阴影/圆角）由
+      lib/theme.ts 的 effectiveThemeVars 完成，这里只处理组件层面。
+   ========================================================================== */
+
+html[data-ui-surface='flat'] {
+    --ui-flat-divider: color-mix(in srgb, var(--ui-text-color) 9%, transparent);
+    --ui-flat-divider-strong: color-mix(in srgb, var(--ui-text-color) 15%, transparent);
+    --ui-flat-hover-bg: color-mix(in srgb, var(--ui-text-color) 3.5%, transparent);
+    --ui-flat-subtle-bg: color-mix(in srgb, var(--ui-text-color) 3%, transparent);
+}
+
+/* 背景：去掉渐变，纯色阅读画布 */
+html[data-ui-surface='flat'] body {
+    background-image: none;
+}
+
+html[data-ui-surface='flat'] .desktop-sider {
+    background: var(--ui-body-color);
+    border-right-color: var(--ui-flat-divider-strong);
+}
+
+html[data-ui-surface='flat'] .app-footer {
+    background: var(--ui-body-color);
+    backdrop-filter: none;
+    border-top: 1px solid var(--ui-flat-divider-strong);
+}
+
+html[data-ui-surface='flat'] .mobile-topbar {
+    background: var(--ui-card-color);
+    backdrop-filter: none;
+    border-bottom-color: var(--ui-flat-divider-strong);
+}
+
+/* 导航：激活项用浅色块 + 更短的指示条；悬停用极低对比底色 */
+html[data-ui-surface='flat'] .nav-group-label {
+    letter-spacing: 0.05em;
+}
+
+html[data-ui-surface='flat'] .nav-link.is-active {
+    background: color-mix(in srgb, var(--ui-primary-color) 10%, transparent);
+    box-shadow: none;
+}
+
+html[data-ui-surface='flat'] .nav-link.is-active::before {
+    top: 9px;
+    bottom: 9px;
+}
+
+@media (hover: hover) {
+    html[data-ui-surface='flat'] .nav-link:hover,
+    html[data-ui-surface='flat'] .utility-btn:hover,
+    html[data-ui-surface='flat'] .icon-ghost:hover,
+    html[data-ui-surface='flat'] .header-icon-btn:hover,
+    html[data-ui-surface='flat'] .rail-control-btn:hover {
+        background: var(--ui-flat-hover-bg);
+    }
+}
+
+/* 扁平化下侧栏控件不带边框与投影，只保留悬停底色 */
+html[data-ui-surface='flat'] .header-icon-btn,
+html[data-ui-surface='flat'] .rail-control-btn {
+    box-shadow: none;
+}
+
+html[data-ui-surface='flat'] .sidebar-account {
+    background: var(--ui-flat-subtle-bg);
+}
+
+/* 卡片：不再浮起，改为「留白 + 分隔线」 */
+html[data-ui-surface='flat'] .card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: var(--ui-space-4) 0;
+    border-bottom: 1px solid var(--ui-flat-divider);
+}
+
+html[data-ui-surface='flat'] .card:last-child {
+    border-bottom: 0;
+}
+
+html[data-ui-surface='flat'] .card-hoverable:hover {
+    transform: none;
+    box-shadow: none;
+    background: var(--ui-flat-hover-bg);
+    border-color: transparent;
+}
+
+html[data-ui-surface='flat'] .card-head {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ui-flat-divider);
+}
+
+html[data-ui-surface='flat'] .panel-muted {
+    background: var(--ui-flat-subtle-bg);
+    border-color: var(--ui-flat-divider);
+}
+
+/* 按钮：扁平下弱化描边与投影 */
+html[data-ui-surface='flat'] .btn {
+    box-shadow: none;
+}
+
+html[data-ui-surface='flat'] .btn-primary {
+    box-shadow: none;
+}
+
+html[data-ui-surface='flat'] .utility-btn {
+    border-color: transparent;
+}
+
+/* 分段控件与开关：去掉阴影，改用描边表达选中 */
+html[data-ui-surface='flat'] .segment.is-active {
+    box-shadow: none;
+    border: 1px solid var(--ui-flat-divider-strong);
+    background: var(--ui-card-color);
+}
+
+html[data-ui-surface='flat'] .switch-thumb {
+    box-shadow: none;
+}
+
+html[data-ui-surface='flat'] .preset-card {
+    box-shadow: none;
+}
+
+html[data-ui-surface='flat'] .preset-card.is-active {
+    box-shadow: none;
+    border-width: 2px;
+    padding: 9px;
+}
+
+/* 抽屉与提示：扁平下保留浮层必要阴影，但去掉模糊 */
+html[data-ui-surface='flat'] .drawer-backdrop,
+html[data-ui-surface='flat'] .sider-backdrop,
+html[data-ui-surface='flat'] .mobile-drawer-backdrop {
+    backdrop-filter: none;
+}
+
+html[data-ui-surface='flat'] .theme-drawer {
+    box-shadow: -8px 0 24px color-mix(in srgb, var(--ui-text-color) 14%, transparent);
+}
+
+html[data-ui-surface='flat'] .toast {
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--ui-text-color) 12%, transparent);
+}
+
+/* 表格：扁平下用细线，不套外框 */
+html[data-ui-surface='flat'] .table th {
+    background: transparent;
+    border-bottom-color: var(--ui-flat-divider-strong);
+}

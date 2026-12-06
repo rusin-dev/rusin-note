@@ -1,0 +1,355 @@
+/* ==========================================================================
+   Markdown 排版：服务端渲染结果（bleach 清洗后的 HTML）在这里定版式。
+   代码高亮由服务端 Pygments 输出 class 化的 <span>，因此这里同时定义
+   明/暗两套 token 颜色，靠 html[data-ui-code-theme] 切换。
+   ========================================================================== */
+
+:is(.markdown-body, .lfe-marked) {
+    font-size: 15px;
+    line-height: 1.78;
+    color: var(--ui-text-color);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+:is(.markdown-body, .lfe-marked) > *:first-child {
+    margin-top: 0;
+}
+
+:is(.markdown-body, .lfe-marked) h1,
+:is(.markdown-body, .lfe-marked) h2,
+:is(.markdown-body, .lfe-marked) h3,
+:is(.markdown-body, .lfe-marked) h4,
+:is(.markdown-body, .lfe-marked) h5,
+:is(.markdown-body, .lfe-marked) h6 {
+    margin: 1.6em 0 0.6em;
+    line-height: 1.35;
+    scroll-margin-top: 72px;
+}
+
+:is(.markdown-body, .lfe-marked) h1 {
+    font-size: 1.62em;
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--ui-border-color);
+}
+
+:is(.markdown-body, .lfe-marked) h2 {
+    font-size: 1.34em;
+    padding-bottom: 0.26em;
+    border-bottom: 1px solid var(--ui-border-color);
+}
+
+:is(.markdown-body, .lfe-marked) h3 {
+    font-size: 1.16em;
+}
+
+:is(.markdown-body, .lfe-marked) h4 {
+    font-size: 1.04em;
+}
+
+:is(.markdown-body, .lfe-marked) p {
+    margin: 0.85em 0;
+}
+
+:is(.markdown-body, .lfe-marked) a {
+    color: var(--ui-link-color, var(--ui-primary-color));
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--ui-primary-color) 32%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) a:hover {
+    color: var(--ui-link-hover-color, var(--ui-primary-color-hover));
+    border-bottom-color: currentColor;
+}
+
+:is(.markdown-body, .lfe-marked) ul,
+:is(.markdown-body, .lfe-marked) ol {
+    margin: 0.8em 0;
+    padding-left: 1.6em;
+}
+
+:is(.markdown-body, .lfe-marked) li {
+    margin: 0.32em 0;
+}
+
+:is(.markdown-body, .lfe-marked) li > p {
+    margin: 0.3em 0;
+}
+
+:is(.markdown-body, .lfe-marked) blockquote {
+    margin: 1em 0;
+    padding: 0.55em 0 0.55em 1em;
+    border-left: 3px solid var(--ui-border-color);
+    color: var(--ui-muted-text-color);
+    background: color-mix(in srgb, var(--ui-text-color) 2.5%, transparent);
+    border-radius: 0 8px 8px 0;
+}
+
+:is(.markdown-body, .lfe-marked) hr {
+    margin: 1.8em 0;
+    border: 0;
+    border-top: 1px solid var(--ui-border-color);
+}
+
+:is(.markdown-body, .lfe-marked) img {
+    max-width: 100%;
+    border-radius: 8px;
+    margin: 0.4em 0;
+}
+
+:is(.markdown-body, .lfe-marked) mark {
+    background: var(--ui-mark-background-color, rgba(255, 214, 102, 0.45));
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 3px;
+}
+
+/* ---------------- 代码 ---------------- */
+:is(.markdown-body, .lfe-marked) code {
+    font-family: var(--ui-font-family-mono);
+    font-size: 0.88em;
+}
+
+:is(.markdown-body, .lfe-marked) :not(pre) > code {
+    padding: 0.14em 0.4em;
+    border-radius: 5px;
+    background: var(--ui-inline-code-background-color, rgba(15, 23, 42, 0.06));
+    color: var(--ui-inline-code-text-color, var(--ui-text-color));
+    border: 1px solid color-mix(in srgb, var(--ui-text-color) 6%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) pre {
+    position: relative;
+    margin: 1.05em 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    border-radius: 10px;
+    background: var(--ui-code-background-color, #f5f7fa);
+    border: 1px solid color-mix(in srgb, var(--ui-text-color) 8%, transparent);
+    line-height: 1.62;
+}
+
+:is(.markdown-body, .lfe-marked) pre code {
+    display: block;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--ui-code-text-color, var(--ui-text-color));
+    font-size: 12.8px;
+    white-space: pre;
+}
+
+/* 横向滚动条与代码块底色协调 */
+:is(.markdown-body, .lfe-marked) pre::-webkit-scrollbar {
+    height: 8px;
+}
+
+/* ---------------- 表格 ---------------- */
+:is(.markdown-body, .lfe-marked) table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 1.1em 0;
+    border-collapse: collapse;
+    font-size: 0.94em;
+}
+
+:is(.markdown-body, .lfe-marked) th,
+:is(.markdown-body, .lfe-marked) td {
+    padding: 7px 12px;
+    border: 1px solid var(--ui-border-color);
+    text-align: left;
+}
+
+:is(.markdown-body, .lfe-marked) th {
+    background: var(--ui-table-header-color, rgba(15, 23, 42, 0.04));
+    font-weight: 600;
+}
+
+:is(.markdown-body, .lfe-marked) tr:nth-child(2n) td {
+    background: color-mix(in srgb, var(--ui-text-color) 1.8%, transparent);
+}
+
+/* ---------------- GitHub 风格提示卡片 ---------------- */
+:is(.markdown-body, .lfe-marked) .md-alert {
+    margin: 1.05em 0;
+    border-radius: 10px;
+    border: 1px solid var(--ui-border-color);
+    background: color-mix(in srgb, var(--ui-primary-color) 5%, transparent);
+    overflow: hidden;
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    background: color-mix(in srgb, var(--ui-primary-color) 9%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-title::-webkit-details-marker {
+    display: none;
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-body {
+    padding: 4px 14px 10px;
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-body > *:first-child {
+    margin-top: 0.4em;
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-note,
+:is(.markdown-body, .lfe-marked) .md-alert-info {
+    background: var(--ui-alert-info-background-color, rgba(78, 109, 142, 0.08));
+    border-color: color-mix(in srgb, var(--ui-info-color, #4e6d8e) 26%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-note .md-alert-title,
+:is(.markdown-body, .lfe-marked) .md-alert-info .md-alert-title {
+    background: color-mix(in srgb, var(--ui-info-color, #4e6d8e) 12%, transparent);
+    color: var(--ui-info-color, #4e6d8e);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-tip,
+:is(.markdown-body, .lfe-marked) .md-alert-success {
+    background: var(--ui-alert-success-background-color, rgba(71, 115, 87, 0.08));
+    border-color: color-mix(in srgb, var(--ui-success-color, #477357) 26%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-tip .md-alert-title,
+:is(.markdown-body, .lfe-marked) .md-alert-success .md-alert-title {
+    background: color-mix(in srgb, var(--ui-success-color, #477357) 12%, transparent);
+    color: var(--ui-success-color, #477357);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-warning,
+:is(.markdown-body, .lfe-marked) .md-alert-caution,
+:is(.markdown-body, .lfe-marked) .md-alert-important {
+    background: var(--ui-alert-warning-background-color, rgba(124, 97, 51, 0.09));
+    border-color: color-mix(in srgb, var(--ui-warning-color, #7c6133) 28%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-warning .md-alert-title,
+:is(.markdown-body, .lfe-marked) .md-alert-caution .md-alert-title,
+:is(.markdown-body, .lfe-marked) .md-alert-important .md-alert-title {
+    background: color-mix(in srgb, var(--ui-warning-color, #7c6133) 13%, transparent);
+    color: var(--ui-warning-color, #7c6133);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-danger,
+:is(.markdown-body, .lfe-marked) .md-alert-error {
+    background: var(--ui-alert-error-background-color, rgba(150, 79, 86, 0.08));
+    border-color: color-mix(in srgb, var(--ui-error-color, #964f56) 26%, transparent);
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert-danger .md-alert-title,
+:is(.markdown-body, .lfe-marked) .md-alert-error .md-alert-title {
+    background: color-mix(in srgb, var(--ui-error-color, #964f56) 12%, transparent);
+    color: var(--ui-error-color, #964f56);
+}
+
+/* 折叠箭头 */
+:is(.markdown-body, .lfe-marked) .md-alert-title::before {
+    content: '';
+    width: 0;
+    height: 0;
+    border-left: 5px solid currentColor;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    transform: rotate(90deg);
+    transition: transform 0.16s ease;
+    opacity: 0.7;
+}
+
+:is(.markdown-body, .lfe-marked) .md-alert:not([open]) .md-alert-title::before {
+    transform: rotate(0deg);
+}
+
+/* ==========================================================================
+   Pygments token 配色（服务端着色，客户端只认 class）
+   ========================================================================== */
+
+:is(.markdown-body, .lfe-marked) pre .c,
+:is(.markdown-body, .lfe-marked) pre .c1,
+:is(.markdown-body, .lfe-marked) pre .cm,
+:is(.markdown-body, .lfe-marked) pre .cs {
+    color: var(--ui-code-comment-color, #6e7781);
+    font-style: italic;
+}
+
+:is(.markdown-body, .lfe-marked) pre .k,
+:is(.markdown-body, .lfe-marked) pre .kd,
+:is(.markdown-body, .lfe-marked) pre .kn,
+:is(.markdown-body, .lfe-marked) pre .kp,
+:is(.markdown-body, .lfe-marked) pre .kr,
+:is(.markdown-body, .lfe-marked) pre .kt,
+:is(.markdown-body, .lfe-marked) pre .kc {
+    color: var(--ui-code-keyword-color, #8250df);
+}
+
+:is(.markdown-body, .lfe-marked) pre .s,
+:is(.markdown-body, .lfe-marked) pre .s1,
+:is(.markdown-body, .lfe-marked) pre .s2,
+:is(.markdown-body, .lfe-marked) pre .sb,
+:is(.markdown-body, .lfe-marked) pre .se,
+:is(.markdown-body, .lfe-marked) pre .sd {
+    color: var(--ui-code-string-color, #0a7d45);
+}
+
+:is(.markdown-body, .lfe-marked) pre .mi,
+:is(.markdown-body, .lfe-marked) pre .mf,
+:is(.markdown-body, .lfe-marked) pre .mh,
+:is(.markdown-body, .lfe-marked) pre .il {
+    color: var(--ui-code-number-color, #0550ae);
+}
+
+:is(.markdown-body, .lfe-marked) pre .nf,
+:is(.markdown-body, .lfe-marked) pre .fm,
+:is(.markdown-body, .lfe-marked) pre .nn,
+:is(.markdown-body, .lfe-marked) pre .nc {
+    color: var(--ui-code-function-color, #6639ba);
+}
+
+:is(.markdown-body, .lfe-marked) pre .nb,
+:is(.markdown-body, .lfe-marked) pre .bp,
+:is(.markdown-body, .lfe-marked) pre .nv,
+:is(.markdown-body, .lfe-marked) pre .vc,
+:is(.markdown-body, .lfe-marked) pre .vg,
+:is(.markdown-body, .lfe-marked) pre .vi {
+    color: var(--ui-code-variable-color, #953800);
+}
+
+:is(.markdown-body, .lfe-marked) pre .nt,
+:is(.markdown-body, .lfe-marked) pre .na,
+:is(.markdown-body, .lfe-marked) pre .no {
+    color: var(--ui-code-tag-color, #116329);
+}
+
+:is(.markdown-body, .lfe-marked) pre .o,
+:is(.markdown-body, .lfe-marked) pre .ow,
+:is(.markdown-body, .lfe-marked) pre .p {
+    color: var(--ui-code-operator-color, inherit);
+}
+
+:is(.markdown-body, .lfe-marked) pre .err {
+    color: var(--ui-error-color, #cf222e);
+    background: transparent;
+}
+
+/* 暗色代码主题：同一批 class 换一套颜色 */
+html[data-ui-code-theme='dark'] :is(.markdown-body, .lfe-marked) pre {
+    --ui-code-comment-color: #8b949e;
+    --ui-code-keyword-color: #ff7b72;
+    --ui-code-string-color: #a5d6ff;
+    --ui-code-number-color: #79c0ff;
+    --ui-code-function-color: #d2a8ff;
+    --ui-code-variable-color: #ffa657;
+    --ui-code-tag-color: #7ee787;
+    --ui-code-operator-color: #c9d1d9;
+}

@@ -1,0 +1,93 @@
+/** 会话仓库：用户、CSRF、站点信息与功能开关。 */
+import { defineStore } from 'pinia';
+
+import { api, setCsrfToken, type SessionInfo, type SessionUser } from '@/api/client';
+
+interface SessionState {
+    ready: boolean;
+    user: SessionUser | null;
+    csrf: string;
+    siteName: string;
+    features: Record<string, boolean>;
+    limits: Record<string, number>;
+    captchaRequired: boolean;
+    lastError: string;
+}
+
+export const useSessionStore = defineStore('session', {
+    state: (): SessionState => ({
+        ready: false,
+        user: null,
+        csrf: '',
+        siteName: '如形の笔记',
+        features: {},
+        limits: {},
+        captchaRequired: false,
+        lastError: ''
+    }),
+    getters: {
+        isLoggedIn: (state) => Boolean(state.user),
+        username: (state) => state.user?.name ?? '',
+        isAdmin: (state) => Boolean(state.user?.is_admin),
+        feature: (state) => (key: string) => Boolean(state.features[key])
+    },
+    actions: {
+        apply(info: SessionInfo) {
+            this.user = info.user;
+            this.csrf = info.csrf;
+            this.siteName = info.site?.name || this.siteName;
+            this.features = info.features || {};
+            this.limits = info.limits || {};
+            this.captchaRequired = Boolean(info.captcha);
+            setCsrfToken(info.csrf);
+            document.title = info.site?.name || '如形の笔记';
+        },
+        async bootstrap() {
+            try {
+                const info = await api.get<SessionInfo>('/auth/session');
+                this.apply(info);
+                this.lastError = '';
+            } catch (error) {
+                this.lastError = error instanceof Error ? error.message : '会话初始化失败';
+            } finally {
+                this.ready = true;
+            }
+        },
+        async login(username: string, password: string) {
+            const result = await api.post<{ user: SessionUser; csrf: string }>('/auth/login', {
+                username,
+                password
+            });
+            this.csrf = result.csrf;
+            setCsrfToken(result.csrf);
+            await this.bootstrap();
+            return result.user;
+        },
+        async register(payload: {
+            username: string;
+            password: string;
+            confirm: string;
+            agree_terms: boolean;
+        }) {
+            const result = await api.post<{ user: SessionUser; csrf: string }>(
+                '/auth/register',
+                payload
+            );
+            this.csrf = result.csrf;
+            setCsrfToken(result.csrf);
+            await this.bootstrap();
+            return result.user;
+        },
+        async logout() {
+            try {
+                await api.post('/auth/logout');
+            } finally {
+                this.user = null;
+                await this.bootstrap();
+            }
+        },
+        async changePassword(current: string, next: string, confirm: string) {
+            await api.post('/auth/password', { current, new: next, confirm });
+        }
+    }
+});

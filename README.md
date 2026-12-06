@@ -33,6 +33,14 @@
   </a>
 </p>
 
+## v4.0.0：Vue SPA 前端
+
+v4.0.0 起默认前端切换为 Vue 3 单页应用：服务端只提供 `/api/v1` JSON 接口、旧媒体地址兼容（`/image/<u>/<id>`、`/attachment/<u>/<id>`）与静态资源；`app/core` 与各业务 `service` 仍是唯一实现，旧 Jinja 页面代码保留在仓库中但默认不再注册。
+
+- 前端源码在 `frontend/`，构建产物随仓库入库于 `app/static/spa/`；构建命令 `cd frontend && npm run build`（输出到 `../app/static/spa`）。克隆后不构建也能直接运行。
+- 本地开发：`python -m app`（默认 `:8080`）配合 `cd frontend && npm run dev`（`:5173`，`/api` 代理到 `:8080`），或直接 `bash scripts/dev.sh`。
+- 回退旧 UI：启动时设置环境变量 `RUSIN_LEGACY_UI=1` 即注册旧版全部 Jinja 路由；JSON API 在两种模式下都可用，便于灰度与回滚。
+
 ## 产品特性
 
 - **云端剪贴板与笔记**：基于 Flask 的轻量实现，浏览器即可快速保存 / 访问文本；支持随机短链的公开笔记与登录用户的私有笔记；可为笔记生成带随机 token 的分享链接并支持内容写回，便于跨设备协作。

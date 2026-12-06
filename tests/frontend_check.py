@@ -36,6 +36,8 @@ TEMPLATE_DIR = ROOT / "templates"
 SKIP_DIRS = {
     ".git", ".venv", "venv", "env", "__pycache__", "node_modules",
     "plugins", "log", "image", "images", "uploads",
+    # tmp/ 放上游参考副本（如 tmp/luogu-saver），其 tsconfig 含注释，非本项目源码
+    "tmp",
 }
 
 # HTML 结束标签允许 `</script` 与 `>` 之间存在空白/属性（如 `</script\t\n bar>`），

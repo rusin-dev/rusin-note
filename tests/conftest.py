@@ -32,6 +32,9 @@ for _path in (str(ROOT), str(TESTS_DIR)):
 # 必须在任何 app 模块被导入之前固定存储后端与数据目录
 # ---------------------------------------------------------------------------
 os.environ["RUSIN_STORAGE"] = "file"
+# v4 默认注册 Vue SPA；现有端到端用例覆盖旧 Jinja 路由，这里显式打开旧 UI。
+# JSON API 在两种模式下都会注册，不受此开关影响。
+os.environ["RUSIN_LEGACY_UI"] = "1"
 for _var in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "DATABASE_URL", "RUSIN_SECRET_KEY"):
     os.environ.pop(_var, None)
 os.environ["RUSIN_DATA_DIR"] = tempfile.mkdtemp(prefix="rusin-pytest-bootstrap-")

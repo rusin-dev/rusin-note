@@ -56,3 +56,9 @@ note/
 
 # WorkBuddy 本地工作目录
 .workbuddy/
+
+# v4 SPA 前端（构建产物 app/static/spa 需入库，勿忽略）
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+tmp/

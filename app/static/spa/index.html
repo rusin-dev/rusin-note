@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh">
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="icon" href="/static/spa/favicon.ico" type="image/x-icon" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <meta name="color-scheme" content="light dark" />
+        <title>如形の笔记</title>
+        <script>
+            /* 首帧引导：Vue 挂载前先把主题状态写到 <html>，避免亮色闪一下再变暗。
+               读取的 Cookie 键与 lib/theme 完全一致（值均为 JSON 编码）。 */
+            (function () {
+                function readCookie(key) {
+                    var prefix = encodeURIComponent(key) + '=';
+                    var parts = document.cookie.split(';');
+                    for (var i = 0; i < parts.length; i++) {
+                        var part = parts[i].trim();
+                        if (part.indexOf(prefix) !== 0) continue;
+                        var raw = part.slice(prefix.length);
+                        try {
+                            return decodeURIComponent(raw);
+                        } catch (e) {
+                            return raw;
+                        }
+                    }
+                    return null;
+                }
+                function parse(raw, fallback) {
+                    if (raw === null) return fallback;
+                    try {
+                        var value = JSON.parse(raw);
+                        return value === null || value === undefined ? fallback : value;
+                    } catch (e) {
+                        return raw;
+                    }
+                }
+                var preset = parse(readCookie('ui_theme_preset'), 'default');
+                var mode = parse(readCookie('ui_theme_mode'), 'auto');
+                var surface = parse(readCookie('ui_surface_style'), 'card');
+                var grayscale = parse(readCookie('ui_grayscale_mode'), false);
+                var prefersDark =
+                    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var dark = mode === 'dark' || (mode !== 'light' && prefersDark);
+                var root = document.documentElement;
+                root.dataset.uiColorScheme = dark ? 'dark' : 'light';
+                root.dataset.uiSurface = surface === 'flat' ? 'flat' : 'card';
+                root.dataset.uiGrayscale = grayscale ? 'on' : 'off';
+                root.dataset.uiThemePreset = typeof preset === 'string' ? preset : 'default';
+                root.style.colorScheme = dark ? 'dark' : 'light';
+                root.style.backgroundColor = dark ? '#10151c' : '#f6f8fb';
+            })();
+        </script>
+      <script type="module" crossorigin src="/static/spa/assets/index-DlDvkX8m.js"></script>
+      <link rel="modulepreload" crossorigin href="/static/spa/assets/vendor-CsnQ8fQs.js">
+      <link rel="modulepreload" crossorigin href="/static/spa/assets/icons-Rc9m3GbZ.js">
+      <link rel="stylesheet" crossorigin href="/static/spa/assets/index-xLtEZNhf.css">
+    </head>
+    <body>
+        <div id="app"></div>
+    </body>
+</html>

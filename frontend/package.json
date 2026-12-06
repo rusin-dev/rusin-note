@@ -1,0 +1,26 @@
+{
+  "name": "rusin-note-v2-frontend",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "rusin-note v2.0 单页前端（Vue 3 + Vite + TypeScript）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "casket-star": "file:../tmp/casket-star-master",
+    "lucide-vue-next": "^1.0.0",
+    "pinia": "^3.0.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.7",
+    "vue-tsc": "^2.2.0"
+  }
+}

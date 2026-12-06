@@ -11,7 +11,7 @@
 - Python 3.10+, Flask 3, Flask-WTF, Flask-Limiter, Flask-Caching, waitress/gunicorn, mangum（Lambda 适配）
 - Markdown 渲染：markdown + pymdown-extensions + bleach（防 XSS）+ Pygments（服务端代码着色）；客户端 highlight.js 兜底未识别语言并生成行号
 - 数据校验/处理：psycopg（PostgreSQL）、redis（可选缓存/限流共享）；图片格式校验用自研魔数嗅探（`app/apps/images/service.py`，不依赖 Pillow）
-- 前端：Jinja2 模板，支持中英双语（i18n），无独立 JS/CSS 文件
+- 前端：v4 起默认 Vue 3 + Vite + TypeScript SPA（`frontend/`，构建产物 `app/static/spa/` 随仓库入库），支持中英双语（i18n）；旧 Jinja2 模板保留，启动时设 `RUSIN_LEGACY_UI=1` 可回退旧 UI。JSON API（`/api/v1`）两种模式均注册
 
 ## 常用命令
 - 开发运行：`python3 -m app`（监听 8080，默认 sqlite 后端）
