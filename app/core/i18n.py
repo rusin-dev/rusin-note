@@ -582,6 +582,12 @@ STRINGS = {
         "note_folders_filter": "只看该文件夹及其子文件夹",
         # 笔记置顶
         "note_pins_toggle": "置顶 / 取消置顶",
+        # 笔记公开（匿名访客可读）
+        "note_public_toggle": "公开这篇笔记",
+        "note_public_unpublish": "取消公开",
+        "note_public_is_public": "已公开",
+        "note_public_view": "查看公开页",
+        "note_public_hint": "公开后任何人（含未登录访客）都能通过链接阅读，取消公开立即失效。",
         # 笔记删除
         "note_delete": "删除笔记",
         "note_delete_confirm": "确定删除这篇笔记吗？此操作不可撤销。",
@@ -657,7 +663,8 @@ STRINGS = {
         "err_comment_cooldown": "评论太频繁，请 {sec} 秒后再试",
         "err_comment_upload": "评论发布失败，请重试",
         # 功能开关（#90）
-        "feature_world_notes": "公开笔记",
+        "feature_world_notes": "公开笔记（匿名可写）",
+        "feature_public_notes": "笔记公开可见（匿名可读）",
         "feature_benben": "犇犇动态",
         "feature_share_links": "分享链接",
         "feature_open_register": "开放注册",
@@ -1366,6 +1373,12 @@ STRINGS = {
         "note_folders_filter": "Only this folder and its subfolders",
         # Note pinning
         "note_pins_toggle": "Pin / unpin",
+        # Public note (readable by anonymous visitors)
+        "note_public_toggle": "Make this note public",
+        "note_public_unpublish": "Unpublish",
+        "note_public_is_public": "Public",
+        "note_public_view": "View public page",
+        "note_public_hint": "Once public, anyone (including signed-out visitors) can read it via the link; unpublishing takes effect immediately.",
         "note_delete": "Delete note",
         "note_delete_confirm": "Delete this note? This cannot be undone.",
         # Markdown heading anchors
@@ -1440,7 +1453,8 @@ STRINGS = {
         "err_comment_cooldown": "Posting too frequently, please try again in {sec} seconds",
         "err_comment_upload": "Failed to post comment, please retry",
         # Feature flags (#90)
-        "feature_world_notes": "Public Notes",
+        "feature_world_notes": "Public Notes (anonymous editing)",
+        "feature_public_notes": "Public Note Pages (anonymous reading)",
         "feature_benben": "Benben Feed",
         "feature_share_links": "Share Links",
         "feature_open_register": "Open Registration",

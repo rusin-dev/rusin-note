@@ -70,6 +70,7 @@
     .tree-filter:hover { background: var(--card-bg); color: var(--text); text-decoration: none; }
     .tree-filter.active { color: var(--link); }
     .tree-children .note-list { margin: 2px 0 6px; }
+    .note-public { margin-left: 6px; font-size: 11px; color: var(--link); text-decoration: none; }
 </style>
 {% macro note_row(item, show_folder_chip) %}
 <li{% if pins_enabled and item.pinned %} class="pinned-row"{% endif %}>
@@ -86,6 +87,10 @@
     </form>
     {% endif %}
     <a href="/user/{{ username|e }}/{{ item.id|e }}">{{ item.id|e }}</a>
+    {% if public_enabled and item.public %}
+    <a class="note-public" href="/p/{{ username|e }}/{{ item.id|e }}" target="_blank" rel="noopener noreferrer"
+       title="{{ t('note_public_is_public') }}"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
+    {% endif %}
     {% if item.mtime %}<span class="note-time">{{ item.mtime }}</span>{% endif %}
     {% if item.size %}<span class="note-size">{{ item.size }}</span>{% endif %}
     {% if (tags_enabled and item.tags) or (show_folder_chip and folders_enabled and item.folder) %}

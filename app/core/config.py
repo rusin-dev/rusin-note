@@ -253,6 +253,7 @@ DEFAULT_CONFIG = {
     },
     "features": {                             # 功能开关默认值（运行时可在 /admin/features 切换）
         "world_notes": True,
+        "public_notes": True,                    # 已登录用户的私有笔记可设为公开（/p/<u>/<id> 匿名可读）
         "benben": True,
         "share_links": True,
         "open_register": True,

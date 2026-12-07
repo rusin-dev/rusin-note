@@ -29,6 +29,7 @@ from app.core.store import (
 from app.core.tags import rename_user_note_tags
 from app.core.folders import rename_user_note_folders
 from app.core.pins import rename_user_note_pins
+from app.core.visibility import rename_user_note_visibility
 from app.core.prefs import get_simple_mode, set_simple_mode  # noqa: F401  向后兼容再导出
 from app.apps.todos.service import rename_user_todos
 from app.apps.twofa.service import rename_user_two_factor
@@ -193,6 +194,8 @@ def rename_user(old: str, new: str, password: str):
         if not rename_user_note_folders(old, new):
             return ("err_settings_rename_failed", {})
         if not rename_user_note_pins(old, new):
+            return ("err_settings_rename_failed", {})
+        if not rename_user_note_visibility(old, new):
             return ("err_settings_rename_failed", {})
         if not rename_user_todos(old, new):
             return ("err_settings_rename_failed", {})

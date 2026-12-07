@@ -11,6 +11,7 @@ from app.core.pins import delete_note_pins
 from app.core.storage import StorageError, storage, title_from_content
 from app.core.store import count_benben_posts, get_user_count
 from app.core.tags import delete_note_tags
+from app.core.visibility import delete_note_visibility
 
 logger = create_logger("notes")
 
@@ -147,11 +148,12 @@ def write_note(username: str, note_id: str, content: str, cascade: bool = True,
         except StorageError as e:
             logger.error(f"[错误] 保存笔记 {username}/{note_id} 失败: {e}")
             return False
-    # 空内容即删除（视图与过期清理都走这里），同步清掉标签、文件夹归属、置顶与分享
+    # 空内容即删除（视图与过期清理都走这里），同步清掉标签、文件夹归属、置顶、公开状态与分享
     if ok and not content:
         delete_note_tags(username, note_id)
         delete_note_folder(username, note_id)
         delete_note_pins(username, note_id)
+        delete_note_visibility(username, note_id)
         if cascade:
             # 分享必须级联删除：可编辑分享链接会把访客内容写回，复活已删笔记
             from app.core.store import delete_comments_for_note, delete_shares_for_note

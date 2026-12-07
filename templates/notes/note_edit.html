@@ -43,6 +43,9 @@
         .save-btn, .attachment-btn { background: var(--btn-bg); border: 1px solid var(--navbar-border); padding: 8px 20px; border-radius: 20px; font-size: 14px; color: var(--text); cursor: pointer; backdrop-filter: blur(4px); transition: all .2s; font-weight: 500; text-decoration: none; }
         .save-btn:hover, .attachment-btn:hover { background: var(--btn-hover); box-shadow: var(--glow-shadow); border-color: var(--glow-ring); }
         .save-btn:active, .attachment-btn:active { background: var(--border); }
+        /* 已公开：按钮与公开链接用主题色标示状态，避免和「附件/评论」混淆 */
+        .attachment-btn.is-public { color: var(--link); border-color: var(--glow-ring); }
+        .simple-mode #notePublishForm, .simple-mode #notePublicLink { display: none; }
         .note-delete-form { margin: 0; }
         .note-delete-btn { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--btn-bg); border: 1px solid var(--navbar-border); border-radius: 50%; font-size: 15px; color: var(--error); cursor: pointer; backdrop-filter: blur(4px); transition: all .2s; }
         .note-delete-btn:hover { background: var(--btn-hover); border-color: var(--error); box-shadow: var(--glow-shadow); }
@@ -138,6 +141,23 @@
         <button type="button" class="attachment-btn" id="attachmentBtn"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ t('note_attachment_btn') }}</button>
         {% endif %}
         {% if comment_url %}<a href="{{ comment_url }}" class="attachment-btn" id="commentBtn"><i class="fa-solid fa-comments" aria-hidden="true"></i> {{ t('comments_title') }}</a>{% endif %}
+        {% if note_publish_url %}
+        <form method="POST" action="{{ note_publish_url|e }}" class="note-delete-form" id="notePublishForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="public" value="{{ '0' if note_is_public else '1' }}">
+            <button type="submit" class="attachment-btn{% if note_is_public %} is-public{% endif %}"
+                    title="{{ t('note_public_hint') }}"
+                    aria-pressed="{{ 'true' if note_is_public else 'false' }}">
+                <i class="fa-solid {{ 'fa-eye-slash' if note_is_public else 'fa-eye' }}" aria-hidden="true"></i>
+                {{ t('note_public_unpublish') if note_is_public else t('note_public_toggle') }}
+            </button>
+        </form>
+        {% if note_is_public %}
+        <a href="{{ note_public_url|e }}" class="attachment-btn is-public" id="notePublicLink" target="_blank" rel="noopener noreferrer">
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ t('note_public_view') }}
+        </a>
+        {% endif %}
+        {% endif %}
         {% if note_delete_url %}
         <form method="POST" action="{{ note_delete_url|e }}" class="note-delete-form" id="noteDeleteForm" data-confirm="{{ t('note_delete_confirm')|e }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

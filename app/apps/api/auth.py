@@ -42,7 +42,7 @@ def _user_payload(username: str) -> dict:
 
 
 _SESSION_FEATURES = (
-    "share_links", "note_tags", "note_folders", "note_pins", "note_refs",
+    "share_links", "public_notes", "note_tags", "note_folders", "note_pins", "note_refs",
     "note_images", "note_attachments", "benben", "comments", "open_register",
     "markdown_alerts", "heading_anchors", "latex_render", "code_highlight",
 )

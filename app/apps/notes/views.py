@@ -42,6 +42,7 @@ from app.core.tags import (
     set_note_tags,
 )
 from app.core.utils import format_note_time, format_size, render_latex_head, render_markdown_html
+from app.core.visibility import get_user_public_notes, is_note_public, set_note_public
 from app.apps.common.helpers import (
     build_note_context,
     check_note_id,
@@ -85,6 +86,8 @@ def user_root(username):
     user_tags = get_user_note_tags(username) if tags_enabled else {}
     user_folders = get_user_note_folders(username) if folders_enabled else {}
     user_pins = get_user_pins(username) if pins_enabled else {}
+    public_enabled = feature_enabled("public_notes")
+    user_public = get_user_public_notes(username) if public_enabled else {}
     tag_cloud = count_user_tags(username, note_ids=note_ids) if tags_enabled else []
     active_tag = (request.args.get("tag") or "").strip()[:config.MAX_TAG_LENGTH] if tags_enabled else ""
     active_folder = (request.args.get("folder") or "").strip()[:config.MAX_FOLDER_NAME_LENGTH] if folders_enabled else ""
@@ -108,6 +111,7 @@ def user_root(username):
             "tags": user_tags.get(nid, []),
             "folder": user_folders.get(nid, "") if folders_enabled else "",
             "pinned": nid in user_pins,
+            "public": nid in user_public,
         })
     folder_tree = build_folder_tree(items) if folders_enabled else None
     # 导入结果一次性提示（由 /import 重定向带回查询参数）
@@ -133,6 +137,7 @@ def user_root(username):
         folders_enabled=folders_enabled,
         active_folder=active_folder,
         pins_enabled=pins_enabled,
+        public_enabled=public_enabled,
         import_msg=import_msg,
         transfer_enabled=feature_enabled("notes_import_export"),
     )
@@ -262,6 +267,10 @@ def user_note_get(username, note_id):
         note_images_api=note_images_api,
         note_attachments_api=note_attachments_api,
         note_delete_url=url_for("notes.user_note_delete", username=username, note_id=note_id),
+        note_publish_url=url_for("notes.user_note_publish", username=username, note_id=note_id)
+        if feature_enabled("public_notes") else None,
+        note_is_public=is_note_public(username, note_id),
+        note_public_url=f"/p/{username}/{note_id}",
         **ctx,
     )
 
@@ -330,6 +339,31 @@ def user_note_delete(username, note_id):
         viewers=(None, username),
     )
     return redirect(url_for("notes.user_root", username=username))
+
+
+@bp.route("/user/<username>/<note_id>/publish", methods=["POST"], strict_slashes=False)
+@require_feature("public_notes")
+@limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
+def user_note_publish(username, note_id):
+    """公开 / 取消公开：公开后 /p/<user>/<id> 对未登录访客开放（旧版 UI 入口）。"""
+    if not validate_username_namespace(username):
+        abort(400)
+    check_note_id(note_id)
+    require_auth(username)
+    if not note_exists(username, note_id):
+        abort(404)
+    want = (request.form.get("public") or "1").strip().lower() in ("1", "on", "true", "yes")
+    # 空笔记不可公开：公开页必须有内容（空内容在 write_note 语义里等价于已删除）
+    if want and not read_note(username, note_id):
+        abort(400)
+    if not set_note_public(username, note_id, want):
+        abort(500)
+    # 公开页不缓存；公开列表/首页可能展示这些笔记，清一次即可
+    purge_page_cache(
+        ["/", f"/user/{username}", f"/user/{username}/", f"/p/{username}/{note_id}"],
+        viewers=(None, username),
+    )
+    return redirect(url_for("notes.user_note_get", username=username, note_id=note_id))
 
 
 @bp.route("/user/<username>/<note_id>/pin", methods=["POST"])

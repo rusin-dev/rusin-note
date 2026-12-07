@@ -61,6 +61,9 @@ def _register_legacy_html(app: Flask) -> None:
     app.register_blueprint(email_bp)
     # 内置 Web wiki（/docs 公开 + /admin/wiki 管理）：须在插件与 world_short 之前
     app.register_blueprint(wiki_bp)
+    # 公开笔记只读页（/p/<u>/<id>，匿名可访问）；SPA 模式下同址由前端路由接管
+    from app.apps.public_notes.views import bp as public_notes_bp
+    app.register_blueprint(public_notes_bp)
     # 桌面客户端下载页（/downloads 单段路由，同样须先于 world_short）
     app.register_blueprint(downloads_bp)
     # 插件蓝图：必须在 world_short 之前，否则单段路由会被 /<id> 短链抢匹配

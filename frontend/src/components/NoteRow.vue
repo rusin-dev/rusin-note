@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 笔记列表行：标题/ID + 时间/体积/标签 + 置顶与更多操作。 */
 import { computed } from 'vue';
-import { FileText, Pin, PinOff, Trash2 } from 'lucide-vue-next';
+import { FileText, Globe, Pin, PinOff, Trash2 } from 'lucide-vue-next';
 
 import type { NoteRow } from '@/api/client';
 import { formatRelative, formatSize } from '@/lib/format';
@@ -39,6 +39,9 @@ const title = computed(() => {
                     <span class="dot-divider">·</span>
                     <span>{{ note.folder }}</span>
                 </template>
+                <span v-if="note.public" class="public-chip" title="公开笔记：未登录访客也能阅读">
+                    <Globe :size="11" /> 公开
+                </span>
             </span>
         </button>
         <span v-if="note.tags.length" class="note-tags">
@@ -140,6 +143,16 @@ const title = computed(() => {
     display: inline-flex;
     gap: 4px;
     flex-shrink: 0;
+}
+
+/* 公开标记：与时间/体积同处一行，用主色区分于普通元信息 */
+.public-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    color: var(--ui-primary-color);
+    font-size: 11px;
 }
 
 .note-actions {

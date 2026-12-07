@@ -70,6 +70,7 @@ KV_FILE_MAP = {
     "note_tags": "note_tags.json",
     "note_folders": "note_folders.json",
     "note_pins": "note_pins.json",
+    "note_visibility": "note_visibility.json",
     "todos": "todos.json",
     "feature_flags": "feature_flags.json",
     # 第三方登录 / 双因素认证 / 邮箱手机验证

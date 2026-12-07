@@ -62,7 +62,7 @@ def reset_runtime_state(data_dir) -> None:
     ``storage.get`` 返回 ``None``）。
     """
     from app.core import config as app_config
-    from app.core import store, tags, folders, pins, notes, feature_flags, waf
+    from app.core import store, tags, folders, pins, notes, feature_flags, visibility, waf
     from app.apps.todos import service as todos
     from app.core import concurrency
     from app.core.extensions import cache, limiter
@@ -86,6 +86,7 @@ def reset_runtime_state(data_dir) -> None:
     _clear_locked(tags.note_tags, tags.tags_lock)
     _clear_locked(folders.note_folders, folders.folders_lock)
     _clear_locked(pins.note_pins, pins.pins_lock)
+    _clear_locked(visibility.note_visibility, visibility.visibility_lock)
     _clear_locked(todos.user_todos, todos.todos_lock)
 
     # ---- 各类时间戳 / 脏标记，强制下次访问重新加载 ----
@@ -97,6 +98,7 @@ def reset_runtime_state(data_dir) -> None:
     store._last_views_flush = time.time()
     notes._stats_cache = None
     notes._stats_cache_time = 0.0
+    visibility._last_reload = 0.0
     feature_flags._state = {}
     feature_flags._state_loaded = False
     feature_flags._last_reload = 0.0

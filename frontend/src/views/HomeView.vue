@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ArrowRight, BookMarked, FileText, FolderOpen, Plus, Share2, Tags } from 'lucide-vue-next';
+import { ArrowRight, BookMarked, FileText, FolderOpen, Globe, Plus, Share2, Tags } from 'lucide-vue-next';
 
 import NoteRow from '@/components/NoteRow.vue';
 import { api, type Overview } from '@/api/client';
@@ -42,6 +42,13 @@ const quickActions = computed(() =>
             to: '/shares',
             icon: Share2,
             show: session.feature('share_links')
+        },
+        {
+            label: '公开笔记',
+            desc: '浏览作者主动公开的笔记',
+            to: '/explore',
+            icon: Globe,
+            show: session.feature('public_notes')
         },
         {
             label: '犇犇动态',

@@ -22,6 +22,7 @@ from app.core.tags import (
     get_note_tags, get_user_note_tags, parse_tag_input, set_note_tags,
 )
 from app.core.utils import render_markdown_html
+from app.core.visibility import get_user_public_notes, is_note_public, set_note_public
 from app.core.extensions import limiter
 from app.apps.api import bp, body, fail, login_required, msg, ok
 
@@ -39,7 +40,8 @@ def _limit_write():
 
 
 def _note_row(username: str, note_id: str, mtime: float | None, size: int | None,
-              title: str | None, tags_map: dict, pins_map: dict, folders_map: dict) -> dict:
+              title: str | None, tags_map: dict, pins_map: dict, folders_map: dict,
+              public: bool = False) -> dict:
     pinned_at = pins_map.get(note_id)
     return {
         "id": note_id,
@@ -50,6 +52,7 @@ def _note_row(username: str, note_id: str, mtime: float | None, size: int | None
         "folder": folders_map.get(note_id, ""),
         "pinned": pinned_at is not None,
         "pinned_at": pinned_at or 0,
+        "public": bool(public),
     }
 
 
@@ -70,19 +73,22 @@ def notes_list():
     tags_map = get_user_note_tags(username)
     pins_map = get_user_pins(username)
     folders_map = get_user_note_folders(username)
+    public_map = get_user_public_notes(username)
 
     if q:
         hits = search_user_notes(username, q)
         rows = [
             _note_row(username, h["id"], h.get("mtime"), h.get("size"),
-                      h.get("title"), tags_map, pins_map, folders_map)
+                      h.get("title"), tags_map, pins_map, folders_map,
+                      public=h["id"] in public_map)
             for h in hits
         ]
     else:
         detailed = list_user_notes_detailed(username)
         rows = [
             _note_row(username, row["id"], row.get("mtime"), row.get("size"),
-                      row.get("title"), tags_map, pins_map, folders_map)
+                      row.get("title"), tags_map, pins_map, folders_map,
+                      public=row["id"] in public_map)
             for row in detailed
         ]
 
@@ -135,6 +141,7 @@ def notes_get(note_id: str):
         "tags": get_note_tags(username, note_id),
         "folder": get_note_folder(username, note_id),
         "pinned": note_id in get_user_pins(username),
+        "public": is_note_public(username, note_id),
     })
 
 
@@ -183,6 +190,45 @@ def notes_save(note_id: str):
         "title": note_title(username, note_id) if remaining else "",
         "tags": get_note_tags(username, note_id),
         "folder": get_note_folder(username, note_id),
+        # 空内容保存等价于删除，write_note 已顺手清掉公开条目
+        "public": is_note_public(username, note_id) if remaining else False,
+    })
+
+
+@bp.route("/notes/<note_id>/publish", methods=["POST"])
+@login_required
+@limiter.limit(_limit_write)
+def notes_publish(note_id: str):
+    """公开 / 取消公开单篇笔记（匿名访客随后可通过 /p/<user>/<id> 阅读）。
+
+    公开是幂等的：重复公开不会刷新公开时间（列表排序稳定）；取消公开立即
+    让公开页与公开列表都失效。空笔记不可公开 —— 公开页必须有内容，
+    且空内容在 write_note 语义里等价于「已删除」。
+    """
+    from app.core.feature_flags import feature_enabled
+
+    if not feature_enabled("public_notes"):
+        return fail(msg("err_feature_disabled"), 403, "feature_disabled")
+    if not validate_note_id(note_id):
+        return fail(msg("err_note_id_invalid"), 400, "note_id_invalid")
+    username = g.current_user
+    if not note_exists(username, note_id):
+        return fail("笔记不存在", 404, "not_found")
+
+    payload = body()
+    want = payload.get("public", True)
+    if not isinstance(want, bool):
+        want = str(want).strip().lower() in ("1", "true", "yes", "on")
+
+    if want and not read_note(username, note_id):
+        return fail("空笔记无法公开，请先保存内容", 400, "empty_note")
+    if not set_note_public(username, note_id, want):
+        return fail("操作失败，请稍后重试", 500, "publish_failed")
+
+    return ok({
+        "id": note_id,
+        "public": want,
+        "url": f"/p/{username}/{note_id}" if want else "",
     })
 
 
@@ -247,11 +293,12 @@ def overview():
     pins_map = get_user_pins(username)
     folders_map = get_user_note_folders(username)
     tags_map = get_user_note_tags(username)
+    public_map = get_user_public_notes(username)
 
     rows_sorted = sorted(rows, key=lambda r: r.get("mtime") or 0, reverse=True)
     recent = [
         _note_row(username, r["id"], r.get("mtime"), r.get("size"), r.get("title"),
-                  tags_map, pins_map, folders_map)
+                  tags_map, pins_map, folders_map, public=r["id"] in public_map)
         for r in rows_sorted[:6]
     ]
 

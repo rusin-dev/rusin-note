@@ -151,6 +151,8 @@ export interface NoteRow {
     folder: string;
     pinned: boolean;
     pinned_at: number;
+    /** 是否已公开（/p/<user>/<id> 对匿名访客可读） */
+    public: boolean;
 }
 
 export interface NoteListResult {
@@ -171,6 +173,7 @@ export interface NoteDetail {
     tags: string[];
     folder: string;
     pinned: boolean;
+    public: boolean;
 }
 
 export interface SaveResult {
@@ -181,6 +184,30 @@ export interface SaveResult {
     title: string;
     tags: string[];
     folder: string;
+    public: boolean;
+}
+
+/** 公开笔记详情（匿名可读，来自 /api/v1/public/notes/<owner>/<id>）。 */
+export interface PublicNote {
+    owner: string;
+    id: string;
+    title: string;
+    content: string;
+    html: string;
+    mtime: number;
+    published_at: number;
+    url: string;
+}
+
+/** 公开笔记广场条目（来自 /api/v1/public/notes）。 */
+export interface PublicNoteSummary {
+    owner: string;
+    id: string;
+    title: string;
+    excerpt: string;
+    mtime: number;
+    published_at: number;
+    url: string;
 }
 
 export interface Overview {

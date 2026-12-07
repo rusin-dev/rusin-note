@@ -313,6 +313,7 @@
   },
   "features": {
     "world_notes": true,
+    "public_notes": true,
     "benben": true,
     "share_links": true,
     "open_register": true,

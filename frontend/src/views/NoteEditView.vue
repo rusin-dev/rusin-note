@@ -14,6 +14,8 @@ import {
     ArrowLeft,
     Check,
     CloudOff,
+    Globe,
+    Link2,
     Loader2,
     Paperclip,
     Save,
@@ -61,6 +63,9 @@ const folder = ref('');
 const exists = ref(false);
 const pinned = ref(false);
 const mtime = ref(0);
+/** 是否已公开（/p/<用户>/<笔记ID> 匿名可读）；公开开关独立于内容自动保存。 */
+const isPublic = ref(false);
+const publishing = ref(false);
 
 const loading = ref(true);
 const loaded = ref(false);
@@ -235,6 +240,7 @@ async function save(silent = false) {
             folder: folder.value.trim()
         });
         exists.value = result.exists;
+        isPublic.value = result.public;
         mtime.value = result.mtime;
         savedAt.value = Date.now() / 1000;
         saveState.value = 'saved';
@@ -270,6 +276,7 @@ async function load(id: string) {
         folder.value = detail.folder;
         exists.value = detail.exists;
         pinned.value = detail.pinned;
+        isPublic.value = detail.public;
         mtime.value = detail.mtime;
         saveState.value = 'idle';
     } catch (error) {
@@ -347,6 +354,61 @@ async function onAttachmentPick(event: Event) {
     } finally {
         uploading.value = false;
     }
+}
+
+/** 公开页地址：服务端返回相对路径，拼上当前 origin 便于直接复制。 */
+function publicUrl(path: string): string {
+    return `${window.location.origin}${path}`;
+}
+
+/**
+ * 公开 / 取消公开：
+ * - 公开是不可撤销错觉的源头，打开前先确认（「任何人都能看」）；
+ * - 开关本身是一次独立请求，与内容自动保存解耦（避免自动保存把开关状态覆盖掉）；
+ * - 公开成功后立刻把链接复制进剪贴板，省掉「再点一次复制」。
+ */
+async function togglePublic() {
+    if (publishing.value) return;
+    if (!content.value) {
+        toast.error('空笔记无法公开，请先保存内容');
+        return;
+    }
+    if (!isPublic.value) {
+        const ok = await confirm.confirm({
+            title: '公开这篇笔记？',
+            message: '公开后任何人（含未登录访客）都能通过链接阅读；取消公开立即失效。',
+            confirmText: '公开'
+        });
+        if (!ok) return;
+    }
+    if (saveState.value !== 'saved') {
+        await save(true);
+    }
+    publishing.value = true;
+    try {
+        const result = await api.post<{ public: boolean; url: string }>(
+            `/notes/${noteId.value}/publish`,
+            { public: !isPublic.value }
+        );
+        isPublic.value = result.public;
+        if (result.public) {
+            const url = publicUrl(result.url);
+            const copied = await copyToClipboard(url);
+            toast.success(copied ? '已公开，链接已复制' : `已公开：${url}`);
+        } else {
+            toast.success('已取消公开');
+        }
+    } catch (error) {
+        toast.error(error instanceof Error ? error.message : '操作失败');
+    } finally {
+        publishing.value = false;
+    }
+}
+
+async function copyPublicLink() {
+    const url = publicUrl(`/p/${session.username}/${noteId.value}`);
+    const copied = await copyToClipboard(url);
+    toast[copied ? 'success' : 'info'](copied ? '公开链接已复制' : `公开链接：${url}`);
 }
 
 async function createShare() {
@@ -438,6 +500,21 @@ onBeforeUnmount(() => {
                 <button type="button" class="btn btn-sm" @click="save()">
                     <Save :size="14" /> 保存
                 </button>
+                <template v-if="session.feature('public_notes')">
+                    <button
+                        type="button"
+                        class="btn btn-sm"
+                        :class="{ 'btn-primary': isPublic }"
+                        :disabled="publishing"
+                        :title="isPublic ? '点击取消公开' : '公开后任何人（含未登录访客）都能通过链接阅读'"
+                        @click="togglePublic"
+                    >
+                        <Globe :size="14" /> {{ isPublic ? '已公开' : '公开' }}
+                    </button>
+                    <button v-if="isPublic" type="button" class="btn btn-sm" @click="copyPublicLink">
+                        <Link2 :size="14" /> 链接
+                    </button>
+                </template>
                 <button
                     v-if="session.feature('share_links')"
                     type="button"
@@ -463,6 +540,7 @@ onBeforeUnmount(() => {
                 <input v-model="folder" class="input meta-input" placeholder="未归类" />
             </label>
             <span v-if="pinned" class="tag">已置顶</span>
+            <span v-if="isPublic" class="tag"><Globe :size="11" /> 任何持链接者均可阅读</span>
             <span v-if="uploading" class="tag"><Loader2 class="spin" :size="12" /> 上传中</span>
         </div>
 

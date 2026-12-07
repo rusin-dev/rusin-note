@@ -71,6 +71,19 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/PublicShareView.vue'),
         meta: { title: '分享笔记', bare: true }
     },
+    // 公开笔记：/p/<作者>/<笔记ID> 由作者在编辑器里一键公开，匿名可读
+    {
+        path: '/p/:user/:id',
+        name: 'public-note',
+        component: () => import('@/views/PublicNoteView.vue'),
+        meta: { title: '公开笔记', bare: true }
+    },
+    {
+        path: '/explore',
+        name: 'explore',
+        component: () => import('@/views/ExploreView.vue'),
+        meta: { title: '公开笔记', bare: true }
+    },
     {
         path: '/login',
         name: 'login',

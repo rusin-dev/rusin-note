@@ -39,6 +39,7 @@ FEATURE_GROUPS = [
 ]
 FEATURES = [
     {"key": "world_notes", "icon": "fa-globe", "group": "notes"},         # 公开笔记（/world 与 /<id> 短链）
+    {"key": "public_notes", "icon": "fa-eye", "group": "notes"},          # 私有笔记一键公开（/p/<u>/<id> 匿名可读）
     {"key": "share_links", "icon": "fa-share-nodes", "group": "notes"},   # 分享链接
     {"key": "note_refs", "icon": "fa-link", "group": "notes"},            # 笔记快捷引用（#87）
     {"key": "note_tags", "icon": "fa-tags", "group": "notes"},            # 笔记标签（编辑页底部标签栏 + 列表页筛选）

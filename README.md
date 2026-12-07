@@ -43,7 +43,7 @@ v4.0.0 起默认前端切换为 Vue 3 单页应用：服务端只提供 `/api/v1
 
 ## 产品特性
 
-- **云端剪贴板与笔记**：基于 Flask 的轻量实现，浏览器即可快速保存 / 访问文本；支持随机短链的公开笔记与登录用户的私有笔记；可为笔记生成带随机 token 的分享链接并支持内容写回，便于跨设备协作。
+- **云端剪贴板与笔记**：基于 Flask 的轻量实现，浏览器即可快速保存 / 访问文本；支持随机短链的公开笔记与登录用户的私有笔记，私有笔记可一键「公开」——公开后 `/p/<用户>/<笔记ID>` 对任何未登录访客开放（`/explore` 汇总展示），取消公开立即失效；可为笔记生成带随机 token 的分享链接并支持内容写回，便于跨设备协作。
 - **Markdown 渲染**：经 Bleach 安全清洗的 Markdown，支持 KaTeX 公式、代码高亮（服务端 Pygments + 客户端 highlight.js 兜底，跟随亮/暗主题）、GitHub 风格提示卡片（`> [!NOTE]` 等，可折叠）、标题锚点深链与大纲目录（宽屏侧栏 / 窄屏抽屉），编辑页可开关实时预览。
 - **笔记组织**：标签（自动补全 + 列表筛选）、文件夹、置顶，以及批量导入 / 导出（ZIP 或单文件 Markdown，同名跳过不覆盖）；编辑页输入 `#` 可快捷引用自己的笔记。
 - **图床与附件**：粘贴 / 拖拽上传图片（PNG / JPEG / GIF / WebP，魔数校验，公开可读）与任意文件附件（扩展名黑名单 + 配额）；附件默认仅登录用户可下载，并有单用户并发闸门防止慢速长连接霸占 worker。
@@ -99,7 +99,7 @@ python tests/frontend_check.py          # 前端语法检查（Jinja2 + 内联 C
 | **Vercel** | 无服务器推荐，绑定 Neon（PostgreSQL）即得持久化 | [docs/deployment/vercel.md](docs/deployment/vercel.md) |
 | **AWS Lambda** | 无服务器，需要信用卡，不推荐 | [docs/deployment/aws-lambda.md](docs/deployment/aws-lambda.md) |
 | **VPS / 传统服务器** | 自有服务器，gunicorn + Nginx 反代 | [docs/deployment/vps.md](docs/deployment/vps.md) |
-| **Zeabur** | GitHub 自动部署，需挂载持久化卷（可选 Redis） | [docs/deployment/zeabur.md](docs/deployment/zeabur.md) |
+| **Zeabur** | GitHub 自动部署，需挂载持久化卷 | [docs/deployment/zeabur.md](docs/deployment/zeabur.md) |
 
 部署相关进阶主题：
 
