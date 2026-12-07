@@ -142,6 +142,44 @@ export interface SessionInfo {
     captcha: boolean;
 }
 
+/** 滑动拼图挑战：服务端只下发图片与阻尼曲线，缺口坐标始终是服务端机密。 */
+export interface SlideChallenge {
+    bg: string;
+    piece: string;
+    y_top: number;
+    pw: number;
+    ph: number;
+    /** 控制点 [[滑块位移, 拼图位移], ...]，端点 (0,0) → (S, tm) */
+    curve: [number, number][];
+    /** 滑块总行程 */
+    S: number;
+    tm: number;
+    W: number;
+    H: number;
+}
+
+/** 登录/注册验证码挑战（图形码给 svg，滑动拼图给 slide）。 */
+export interface CaptchaChallenge {
+    type: 'image' | 'slide';
+    token: string;
+    svg: string;
+    slide: SlideChallenge | null;
+}
+
+/** 取一张新验证码挑战（开关关闭时接口返回 404）。 */
+export function fetchCaptcha(): Promise<CaptchaChallenge> {
+    return api.get<CaptchaChallenge>('/auth/captcha');
+}
+
+/** 滑动拼图松手预校验：通过后服务端在会话里记下 token，提交表单免二次校验。 */
+export function verifySlideCaptcha(payload: {
+    captcha_token: string;
+    captcha_x: string;
+    captcha_traj: string;
+}): Promise<{ verified: boolean }> {
+    return api.post<{ verified: boolean }>('/auth/captcha/verify', payload);
+}
+
 export interface NoteRow {
     id: string;
     title: string;

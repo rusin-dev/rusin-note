@@ -3,7 +3,9 @@ import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { LogIn } from 'lucide-vue-next';
 
+import { ApiError } from '@/api/client';
 import AuthShell from '@/components/AuthShell.vue';
+import CaptchaBox from '@/components/CaptchaBox.vue';
 import { useSessionStore } from '@/stores/session';
 
 const session = useSessionStore();
@@ -12,6 +14,7 @@ const route = useRoute();
 
 const username = ref('');
 const password = ref('');
+const captchaRef = ref<InstanceType<typeof CaptchaBox> | null>(null);
 const error = ref('');
 const loading = ref(false);
 
@@ -22,13 +25,20 @@ async function submit() {
         error.value = '请填写用户名和密码';
         return;
     }
+    if (session.captchaRequired && captchaRef.value && !captchaRef.value.isReady()) {
+        error.value = '请先填写验证码';
+        return;
+    }
     loading.value = true;
     try {
-        await session.login(username.value.trim(), password.value);
+        const captcha = session.captchaRequired ? captchaRef.value?.payload() : undefined;
+        await session.login(username.value.trim(), password.value, captcha);
         const next = (route.query.next as string) || '/';
         router.replace(next.startsWith('/') ? next : '/');
     } catch (err) {
         error.value = err instanceof Error ? err.message : '登录失败';
+        // 验证码一次性：无论过期还是填错，都换一张再让用户重试
+        if (err instanceof ApiError && err.code === 'captcha') captchaRef.value?.refresh();
     } finally {
         loading.value = false;
     }
@@ -65,9 +75,7 @@ async function submit() {
                 />
             </label>
 
-            <p v-if="session.captchaRequired" class="field-hint">
-                该站点启用了登录验证码，v2.0 界面暂未提供验证码交互，请使用旧版页面登录。
-            </p>
+            <CaptchaBox v-if="session.captchaRequired" ref="captchaRef" />
             <p v-if="error" class="field-error" role="alert">{{ error }}</p>
 
             <button class="btn btn-primary btn-block" type="submit" :disabled="loading">

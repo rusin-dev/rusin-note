@@ -53,10 +53,11 @@ export const useSessionStore = defineStore('session', {
                 this.ready = true;
             }
         },
-        async login(username: string, password: string) {
+        async login(username: string, password: string, captcha?: Record<string, string>) {
             const result = await api.post<{ user: SessionUser; csrf: string }>('/auth/login', {
                 username,
-                password
+                password,
+                ...(captcha || {})
             });
             this.csrf = result.csrf;
             setCsrfToken(result.csrf);
@@ -68,10 +69,10 @@ export const useSessionStore = defineStore('session', {
             password: string;
             confirm: string;
             agree_terms: boolean;
-        }) {
+        }, captcha?: Record<string, string>) {
             const result = await api.post<{ user: SessionUser; csrf: string }>(
                 '/auth/register',
-                payload
+                { ...payload, ...(captcha || {}) }
             );
             this.csrf = result.csrf;
             setCsrfToken(result.csrf);

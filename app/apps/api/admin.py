@@ -56,7 +56,6 @@ _PENDING_FEATURES = frozenset({
     "oauth_wechat",
     "oauth_qq",
     "oauth_server",         # OIDC Provider
-    "login_captcha",        # 后端有验证码接口，前端登录页暂未交互
     "two_factor_auth",
     "email_verify",
     "phone_verify",

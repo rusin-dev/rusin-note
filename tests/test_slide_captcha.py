@@ -380,3 +380,103 @@ class TestSlideReleaseVerify:
             expect(resp.status_code == 400, "image 类型返回 400")
         finally:
             config.CAPTCHA_TYPE = old
+
+
+class TestApiCaptcha:
+    """v2.0 SPA 验证码接口：挑战下发、松手预校验、提交复用，以及开关/类型边界。"""
+
+    @staticmethod
+    def _json(resp):
+        return json.loads(resp.data)
+
+    def _csrf(self, client) -> str:
+        return self._json(client.get("/api/v1/auth/session"))["data"]["csrf"]
+
+    def _challenge(self, client) -> dict:
+        return self._json(client.get("/api/v1/auth/captcha"))["data"]
+
+    def _verify(self, client, fields, csrf=None):
+        headers = {"X-CSRFToken": csrf} if csrf else {}
+        return client.post("/api/v1/auth/captcha/verify", json=fields, headers=headers)
+
+    def test_challenge_payload(self, ctx):
+        logger.info("=== [X] API 下发滑动挑战 ===")
+        ctx.client.environ_base["REMOTE_ADDR"] = "203.0.113.71"
+        data = self._challenge(ctx.client)
+        expect(data["type"] == "slide", "type=slide")
+        expect(bool(data["token"]), "含一次性 token")
+        expect(data["slide"]["bg"].startswith("<img"), "含底图")
+        expect(data["slide"]["piece"].startswith("<img"), "含拼图")
+        expect(len(data["slide"]["curve"]) >= 2 and data["slide"]["S"] > 0, "含阻尼曲线与行程")
+
+    def test_preverify_then_login_reuses(self, ctx):
+        logger.info("=== [Y] 预校验通过 → 提交复用，不再二次校验 ===")
+        client = ctx.client
+        client.environ_base["REMOTE_ADDR"] = "203.0.113.72"
+        csrf = self._csrf(client)
+        data = self._challenge(client)
+        fields = _solve_slide(data["token"])
+        resp = self._verify(client, fields, csrf)
+        body = self._json(resp)
+        expect(resp.status_code == 200 and body["data"]["verified"] is True, "对齐 → verified=true")
+        expect(not sc.peek(data["token"]), "挑战已被消耗（一次性）")
+
+        from app.core.auth import generate_salt, hash_password
+        from app.core.store import register_user
+        salt = generate_salt()
+        expect(register_user("apicapuser",
+                             {"salt": salt, "hash": hash_password(DEFAULT_PASSWORD, salt)}),
+               "测试用户已创建")
+
+        login = client.post("/api/v1/auth/login", json={
+            "username": "apicapuser", "password": DEFAULT_PASSWORD,
+            "captcha_token": data["token"],
+        }, headers={"X-CSRFToken": csrf})
+        body = self._json(login)
+        expect(login.status_code == 200 and body["ok"], "复用预校验登录成功")
+
+    def test_wrong_position_rejected(self, ctx):
+        logger.info("=== [Z] 预校验未对齐 → 失败且消耗挑战 ===")
+        client = ctx.client
+        client.environ_base["REMOTE_ADDR"] = "203.0.113.73"
+        csrf = self._csrf(client)
+        data = self._challenge(client)
+        fields = _solve_slide(data["token"])
+        fields["captcha_x"] = "2"
+        resp = self._verify(client, fields, csrf)
+        body = self._json(resp)
+        expect(resp.status_code == 400 and body["code"] == "captcha", "错位 → 400 captcha")
+        expect(not sc.peek(data["token"]), "错位也消耗挑战")
+
+    def test_requires_csrf(self, ctx):
+        logger.info("=== [AA] 预校验需 CSRF 头 ===")
+        ctx.client.environ_base["REMOTE_ADDR"] = "203.0.113.74"
+        data = self._challenge(ctx.client)
+        resp = self._verify(ctx.client, _solve_slide(data["token"]))
+        expect(resp.status_code == 400 and self._json(resp)["code"] == "csrf", "缺 CSRF → 400 csrf")
+
+    def test_image_type_rejected(self, ctx):
+        logger.info("=== [AB] 图形码类型不走预校验 ===")
+        old = config.CAPTCHA_TYPE
+        config.CAPTCHA_TYPE = "image"
+        try:
+            data = self._challenge(ctx.client)
+            expect(data["type"] == "image" and "<svg" in data["svg"], "接口返回图形码 SVG")
+            resp = self._verify(ctx.client, {"captcha_token": data["token"]}, self._csrf(ctx.client))
+            expect(resp.status_code == 400 and self._json(resp)["code"] == "captcha_type",
+                   "image 类型 → 400 captcha_type")
+        finally:
+            config.CAPTCHA_TYPE = old
+
+    def test_flag_off_returns_404(self, ctx):
+        logger.info("=== [AC] 开关关闭 → 挑战与预校验均 404 ===")
+        from app.core.feature_flags import get_all_features, set_flags
+        original = {f["key"]: f["enabled"] for f in get_all_features()}
+        set_flags({k: (k != "login_captcha") for k in original})
+        try:
+            expect(ctx.client.get("/api/v1/auth/captcha").status_code == 404, "挑战接口 404")
+            resp = self._verify(ctx.client, {"captcha_token": "0" * 32}, self._csrf(ctx.client))
+            expect(resp.status_code == 404 and self._json(resp)["code"] == "feature_disabled",
+                   "预校验接口 404")
+        finally:
+            set_flags(original)

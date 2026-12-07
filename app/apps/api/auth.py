@@ -20,6 +20,7 @@ from app.core.auth import (
     verify_password,
 )
 from app.core.config import get_password_requirements_description
+from app.core.extensions import limiter
 from app.core.feature_flags import feature_enabled
 from app.core.i18n import t
 from app.core.middleware import get_session_token
@@ -46,6 +47,15 @@ _SESSION_FEATURES = (
     "note_images", "note_attachments", "benben", "comments", "open_register",
     "markdown_alerts", "heading_anchors", "latex_render", "code_highlight",
 )
+
+
+def _txt(zh: str, en: str) -> str:
+    """双语文案：核心 i18n 字典没有对应键时使用（不轻易扩键）。"""
+    return en if lang() == "en" else zh
+
+
+def _limit_write() -> str:
+    return f"{config.RATE_MAX} per {config.RATE_WINDOW} second"
 
 
 @bp.route("/auth/session")
@@ -82,6 +92,30 @@ def auth_captcha():
         "svg": challenge.get("svg", ""),
         "slide": challenge.get("slide"),
     })
+
+
+@bp.route("/auth/captcha/verify", methods=["POST"])
+@limiter.limit(_limit_write)
+def auth_captcha_verify():
+    """滑动拼图松手预校验：通过后在会话里记下 token，提交表单时免二次校验。
+
+    与旧版 ``/login/captcha/verify`` 同一套判定（``captcha.verify_form``）：
+    位置对齐即通过，轨迹可疑度交 risk 累计；失败同样消耗挑战，前端须换新图。
+    图形验证码不需要预校验（提交时一次校对），故非 slide 类型直接拒绝。
+    """
+    if not feature_enabled("login_captcha"):
+        return fail(msg("err_feature_disabled"), 404, "feature_disabled")
+    from app.core import captcha
+
+    if captcha.current_type() != "slide":
+        return fail(_txt("当前验证码类型无需预校验", "Pre-verification only applies to slide captcha"),
+                    400, "captcha_type")
+
+    payload = body()
+    if not captcha.verify_form(payload, getattr(g, "client_ip", "")):
+        return fail(msg("err_captcha"), 400, "captcha")
+    captcha.mark_slide_verified(str(payload.get("captcha_token", "")))
+    return ok({"verified": True})
 
 
 def _captcha_ok(form_like: dict) -> bool:

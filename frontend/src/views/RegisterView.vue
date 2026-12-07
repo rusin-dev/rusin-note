@@ -3,7 +3,9 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { UserPlus } from 'lucide-vue-next';
 
+import { ApiError } from '@/api/client';
 import AuthShell from '@/components/AuthShell.vue';
+import CaptchaBox from '@/components/CaptchaBox.vue';
 import { useSessionStore } from '@/stores/session';
 
 const session = useSessionStore();
@@ -13,6 +15,7 @@ const username = ref('');
 const password = ref('');
 const confirm = ref('');
 const agree = ref(false);
+const captchaRef = ref<InstanceType<typeof CaptchaBox> | null>(null);
 const error = ref('');
 const loading = ref(false);
 
@@ -33,17 +36,26 @@ async function submit() {
         error.value = '请先阅读并同意服务条款';
         return;
     }
+    if (session.captchaRequired && captchaRef.value && !captchaRef.value.isReady()) {
+        error.value = '请先填写验证码';
+        return;
+    }
     loading.value = true;
     try {
-        await session.register({
-            username: username.value.trim(),
-            password: password.value,
-            confirm: confirm.value,
-            agree_terms: agree.value
-        });
+        const captcha = session.captchaRequired ? captchaRef.value?.payload() : undefined;
+        await session.register(
+            {
+                username: username.value.trim(),
+                password: password.value,
+                confirm: confirm.value,
+                agree_terms: agree.value
+            },
+            captcha
+        );
         router.replace('/');
     } catch (err) {
         error.value = err instanceof Error ? err.message : '注册失败';
+        if (err instanceof ApiError && err.code === 'captcha') captchaRef.value?.refresh();
     } finally {
         loading.value = false;
     }
@@ -81,6 +93,8 @@ async function submit() {
                 <input v-model="agree" type="checkbox" />
                 <span>我已阅读并同意 <a href="/disclaimer" target="_blank" rel="noopener">服务条款与免责声明</a></span>
             </label>
+
+            <CaptchaBox v-if="session.captchaRequired" ref="captchaRef" />
 
             <p v-if="error" class="field-error" role="alert">{{ error }}</p>
 
