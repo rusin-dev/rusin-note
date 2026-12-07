@@ -33,7 +33,7 @@
   "proxy_hops": 1,
   "ip_allowlist": [],
   "ip_blocklist": [],
-  "secure_cookies": false,
+  "secure_cookies": true,
   "site_base_url": "",
   "trusted_hosts": [],
   "global_cdn": "https://cdn.jsdmirror.cn",
