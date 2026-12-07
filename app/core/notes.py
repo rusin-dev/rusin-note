@@ -33,38 +33,15 @@ def is_admin_username(username: str) -> bool:
                for u in config.ADMIN_USERS)
 
 
-def _username_format_ok(username: str) -> bool:
-    """用户名格式（长度 + 字符集）是否合法，与「能否占用」无关。"""
-    if not username or len(username) > config.MAX_USERNAME_LENGTH:
-        return False
-    return bool(re.match(r'^[a-zA-Z0-9_\-]+$', username))
-
-
 def validate_username(username: str) -> bool:
-    """该用户名能否被注册/改名占用。
-
-    管理员用户名禁止公开注册/改名占用，避免抢注后直接获得管理权限——因此本函数
-    对 config.ADMIN_USERS 一律返回 False。它**只**回答「能否占用」；校验已存在
-    账号的命名空间（URL 里的 <username>）请用 validate_username_namespace。
-    """
-    if not _username_format_ok(username):
+    if not username or len(username) > config.MAX_USERNAME_LENGTH:
         return False
     if username.lower() in RESERVED_USERNAMES:
         return False
-    return not is_admin_username(username)
-
-
-def validate_username_namespace(username: str) -> bool:
-    """已存在账号的命名空间校验（笔记/图床/附件/分享等 URL 中的 <username>）。
-
-    与 validate_username 的分工：管理员名不能被注册/占用，但管理员本人登录后
-    的 `/user/<管理员名>/...` 整条业务链路必须可用，否则读写笔记、图床、附件、
-    待办等全部 400。管理员名可能同时落在 RESERVED_USERNAMES 中（如 admin），
-    故此处只要格式合法即放行；其余保留名仍然拒绝。
-    """
+    # 管理员用户名禁止公开注册/改名占用，避免抢注后直接获得管理权限
     if is_admin_username(username):
-        return _username_format_ok(username)
-    return validate_username(username)
+        return False
+    return bool(re.match(r'^[a-zA-Z0-9_\-]+$', username))
 
 
 def validate_note_id(note_id: str) -> bool:
@@ -76,6 +53,36 @@ def validate_note_id(note_id: str) -> bool:
 
 
 # ---------- 笔记读写 ----------
+def validate_namespace(username: str) -> bool:
+    """校验「笔记命名空间」是否可落盘 —— 与 ``validate_username`` 语义不同。
+
+    ``validate_username`` 管的是「这个名字能否被注册/改成」，因此会拒绝保留名与
+    管理员名（防抢注管理员账号）；但管理员本人是合法登录账号，其笔记必须能读写，
+    否则保存时会被 write_note 静默判为非法而返回 500「保存失败」（曾复现：
+    管理员登录后任何笔记都存不进去，列表恒为空）。
+    """
+    if username == "public":  # 公开笔记命名空间
+        return True
+    if not username or len(username) > config.MAX_USERNAME_LENGTH:
+        return False
+    if username.lower() in RESERVED_USERNAMES:
+        return False
+    return bool(re.match(r'^[a-zA-Z0-9_\-]+$', username))
+
+
+def validate_username_namespace(username: str) -> bool:
+    """原仓旧 Jinja 视图/测试兼容入口（v2.0 内核里没有这个函数）。
+
+    v2.0 的 ``validate_namespace`` 会拒绝保留名；但管理员名即使与保留名重叠，
+    也必须能作为已存在账号的命名空间使用，否则旧 UI 的测试与回退路径会失败。
+    """
+    if is_admin_username(username):
+        if not username or len(username) > config.MAX_USERNAME_LENGTH:
+            return False
+        return bool(re.match(r'^[a-zA-Z0-9_\-]+$', username))
+    return validate_namespace(username)
+
+
 # public（公开笔记命名空间）与 _orgs/<org_name>（组织笔记）不是用户账号但需放行
 def _namespace_ok(username: str) -> bool:
     if username == "public":
@@ -83,8 +90,7 @@ def _namespace_ok(username: str) -> bool:
     if username.startswith("_orgs/"):
         org_name = username[len("_orgs/"):]
         return bool(re.match(r'^[a-zA-Z0-9_\-]+$', org_name))
-    # 用命名空间校验而非「能否注册」：管理员名不能抢注，但管理员本人必须能存笔记
-    return validate_username_namespace(username)
+    return validate_namespace(username)
 
 
 def read_note(username: str, note_id: str) -> str:
@@ -131,6 +137,9 @@ def write_note(username: str, note_id: str, content: str, cascade: bool = True,
     origin="gitee" 标记同步回写，避免再次进入同步队列。
     """
     if not _namespace_ok(username) or not validate_note_id(note_id):
+        # 静默返回 False 曾让 500 只能看到「保存失败」而查不到原因，这里必须留痕
+        logger.warning("[错误] 拒绝写入笔记：命名空间或笔记 ID 非法 user=%r note=%r",
+                       username, note_id)
         return False
     with _get_note_lock(username, note_id):
         try:

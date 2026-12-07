@@ -32,6 +32,11 @@ USER = "capuser"
 def _force_image_captcha():
     """本模块专测原图形验证码：固定 type=image（滑动拼图见 test_slide_captcha.py）。"""
     from app.core import config
+    from app.core.feature_flags import get_all_features
+    # v2.0 配置默认关闭验证码；本模块显式开启，其余开关保持当前值
+    flags = {f["key"]: f["enabled"] for f in get_all_features()}
+    flags["login_captcha"] = True
+    set_flags(flags)
     old = config.CAPTCHA_TYPE
     config.CAPTCHA_TYPE = "image"
     yield

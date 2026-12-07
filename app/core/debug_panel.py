@@ -77,7 +77,7 @@ def _env() -> dict:
         "secure_cookies": config.SECURE_COOKIES,
         "trusted_proxies": config.TRUSTED_PROXIES,
         "login_captcha": feature_enabled("login_captcha"),
-        "cache_backend": config.CACHE_BACKEND,
+        "cache_backend": "simple" if config.CACHE_ENABLED else "null",
         "lang": getattr(g, "lang", ""),
     }
 

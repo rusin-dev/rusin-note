@@ -49,44 +49,11 @@ def _load_or_create_secret_key() -> str:
     return secrets.token_hex(32)
 
 
-def _redis_available(url: str) -> bool:
-    """探测 Redis 是否可连通。
-
-    Flask-Caching 的 RedisCache.init_app 不会真正建连，连接失败要等到首个
-    请求才暴露（导致请求内反复刷错误日志）。这里主动 ping 一次，不可达时
-    让缓存降级到 SimpleCache。
-    """
-    try:
-        import redis
-        client = redis.from_url(
-            url, socket_connect_timeout=2, socket_timeout=2, retry_on_timeout=False)
-        try:
-            return bool(client.ping())
-        finally:
-            try:
-                client.close()
-            except Exception:
-                pass
-    except Exception:
-        return False
-
-
 def _init_cache_backend(app: Flask) -> None:
-    """根据 config.json 的 cache.backend 配置初始化缓存后端，自动降级到 SimpleCache"""
+    """根据 config.json 的 cache.enabled 初始化进程内缓存"""
     if not config.CACHE_ENABLED:
         cache.init_app(app, config={"CACHE_TYPE": "null"})
         return
-    backend = config.CACHE_BACKEND
-    if backend == "redis":
-        if _redis_available(config.CACHE_REDIS_URL):
-            cache.init_app(app, config={
-                "CACHE_TYPE": "RedisCache",
-                "CACHE_DEFAULT_TIMEOUT": config.CACHE_DEFAULT_TIMEOUT,
-                "CACHE_REDIS_URL": config.CACHE_REDIS_URL,
-            })
-            return
-        logger.warning(
-            "Redis 缓存不可达（%s），已降级到 SimpleCache", config.CACHE_REDIS_URL)
     cache.init_app(app, config={
         "CACHE_TYPE": "SimpleCache",
         "CACHE_DEFAULT_TIMEOUT": config.CACHE_DEFAULT_TIMEOUT,
@@ -121,7 +88,6 @@ def create_app() -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         WTF_CSRF_TIME_LIMIT=None,
-        RATELIMIT_STORAGE_URI=os.environ.get("REDIS_URL") or "memory://",
         GLOBAL_CDN=config.GLOBAL_CDN,
         DEBUG_PANEL=config.DEBUG_PANEL,
     )
@@ -130,6 +96,13 @@ def create_app() -> Flask:
         app.config["TRUSTED_HOSTS"] = list(config.TRUSTED_HOSTS)
     if config.PREFERRED_URL_SCHEME:
         app.config["PREFERRED_URL_SCHEME"] = config.PREFERRED_URL_SCHEME
+    # 请求体上限：取笔记/图床/附件三者最大允许值 + 1MB 余量。
+    # 不设上限时，超大 multipart 会在 request.files 读取阶段打满内存。
+    app.config.setdefault(
+        "MAX_CONTENT_LENGTH",
+        max(config.MAX_CONTENT_BYTES, config.MAX_IMAGE_SIZE_BYTES,
+            config.MAX_ATTACHMENT_SIZE_BYTES) + 1024 * 1024,
+    )
 
     if config.DEBUG_PANEL:
         logger.warning("调试面板已开启（RUSIN_DEBUG_PANEL）：页面将暴露验证码与风控敏感信息，仅限本地排障")
@@ -257,7 +230,7 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(500)
     def err_500(e):
-        # 接口错误也落一份带堆栈的日志：data/log 的专用 logger 此前完全没有记录
+        # 同步自 v2.0 后保留：500 也写一份带堆栈的日志（此前 data/log 全空）
         logger.exception("未处理异常: %s %s", request.method, request.path)
         if _is_api():
             return _api_error(500, "服务器内部错误", "server_error")

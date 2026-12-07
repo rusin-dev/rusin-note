@@ -31,6 +31,10 @@ def _token_of(html: str) -> str:
 
 @pytest.fixture(autouse=True)
 def _restore_debug_flags():
+    from app.core.feature_flags import get_all_features, set_flags
+    flags = {f["key"]: f["enabled"] for f in get_all_features()}
+    flags["login_captcha"] = True  # v2.0 默认关闭；调试面板测试需要验证码页面
+    set_flags(flags)
     old = (config.DEBUG_PANEL, config.DEBUG_PANEL_REMOTE, config.CAPTCHA_TYPE)
     config.DEBUG_PANEL = False
     config.DEBUG_PANEL_REMOTE = False

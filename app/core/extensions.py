@@ -2,18 +2,15 @@
 
 单例放在独立模块以避免与 app factory 循环导入。
 
-限流存储：默认 memory://（单实例可用）。设置 REDIS_URL（如
-redis://default:pass@host:port）后使用 Redis 计数，多实例共享限流状态。
+限流存储：进程内 memory://（单实例可用）。
 
 限流键（key_func）：统一使用 ``g.client_ip``（由 middleware 经
 ``ip_utils.analyze_client_ip`` 安全解析，防伪造 X-Forwarded-For）。
 另叠加一层「全站每 IP 总请求上限」（config 的 ``ip_rate_limit``，
 应用级作用域，对所有路由生效）；白名单 IP（``ip_allowlist``）完全豁免限流。
 
-缓存后端：Redis（REDIS_URL）或 SimpleCache（内存），可通过 config.json 的
-cache.backend 切换，无服务器环境自动降级到 SimpleCache。
+缓存后端：进程内 SimpleCache（内存），可通过 config.json 的 cache.enabled 开关。
 """
-import os
 import secrets
 
 from flask_wtf.csrf import CSRFProtect
@@ -68,7 +65,7 @@ def _application_limits():
 
 limiter = Limiter(
     key_func=_client_ip_key,
-    storage_uri=os.environ.get("REDIS_URL") or "memory://",
+    storage_uri="memory://",
     headers_enabled=True,
     application_limits=_application_limits(),
     on_breach=_on_breach,

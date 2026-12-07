@@ -89,9 +89,7 @@ DEFAULT_CONFIG = {
     },
     "cache": {
         "enabled": True,
-        "backend": "redis",
-        "default_timeout": 300,
-        "redis_url": "redis://localhost:6379/0"
+        "default_timeout": 300
     },
     "password_policy": {
         "min_length": 8,
@@ -916,9 +914,7 @@ DEBUG = config.get("debug", False)
 # ---------- 页面缓存 ----------
 CACHE_CFG = config.get("cache", DEFAULT_CONFIG["cache"])
 CACHE_ENABLED = bool(CACHE_CFG.get("enabled", True))
-CACHE_BACKEND = CACHE_CFG.get("backend", "redis")
 CACHE_DEFAULT_TIMEOUT = int(CACHE_CFG.get("default_timeout", 300))
-CACHE_REDIS_URL = os.environ.get("REDIS_URL") or CACHE_CFG.get("redis_url", "redis://localhost:6379/0")
 # 页面缓存 TTL（秒）
 CACHE_TIMEOUT_INDEX = 1800    # 首页
 CACHE_TIMEOUT_NOTES = 300     # 笔记

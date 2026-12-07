@@ -33,7 +33,7 @@
   "proxy_hops": 1,
   "ip_allowlist": [],
   "ip_blocklist": [],
-  "secure_cookies": true,
+  "secure_cookies": false,
   "site_base_url": "",
   "trusted_hosts": [],
   "global_cdn": "https://cdn.jsdmirror.cn",
@@ -65,9 +65,7 @@
   },
   "cache": {
     "enabled": true,
-    "backend": "redis",
-    "default_timeout": 300,
-    "redis_url": "redis://localhost:6379/0"
+    "default_timeout": 300
   },
   "password_policy": {
     "min_length": 8,
@@ -120,17 +118,80 @@
       "max_requests": 120
     },
     "blocked_extensions": [
-      "exe", "bat", "cmd", "com", "msi", "scr", "pif",
-      "vbs", "vbe", "js", "jse", "ws", "wsf", "wsc", "wsh",
-      "ps1", "psm1", "psd1", "psc1", "psc2",
-      "reg", "inf", "hta", "cpl", "lnk", "url",
-      "sh", "bash", "csh", "ksh", "zsh", "fish",
-      "command", "app", "workflow", "scpt", "applescript",
-      "dylib", "so", "dll", "class", "jar",
-      "py", "pyc", "pyo", "pyd", "rb", "pl", "pm", "tcl", "tk",
-      "zip", "zipx", "rar", "7z", "cab", "lzh", "ace", "arc", "arj",
-      "tar", "tar.gz", "tgz", "tpz", "gz", "bz2", "xz", "z",
-      "deb", "rpm", "dmg", "iso", "img", "bin"
+      "exe",
+      "bat",
+      "cmd",
+      "com",
+      "msi",
+      "scr",
+      "pif",
+      "vbs",
+      "vbe",
+      "js",
+      "jse",
+      "ws",
+      "wsf",
+      "wsc",
+      "wsh",
+      "ps1",
+      "psm1",
+      "psd1",
+      "psc1",
+      "psc2",
+      "reg",
+      "inf",
+      "hta",
+      "cpl",
+      "lnk",
+      "url",
+      "sh",
+      "bash",
+      "csh",
+      "ksh",
+      "zsh",
+      "fish",
+      "command",
+      "app",
+      "workflow",
+      "scpt",
+      "applescript",
+      "dylib",
+      "so",
+      "dll",
+      "class",
+      "jar",
+      "py",
+      "pyc",
+      "pyo",
+      "pyd",
+      "rb",
+      "pl",
+      "pm",
+      "tcl",
+      "tk",
+      "zip",
+      "zipx",
+      "rar",
+      "7z",
+      "cab",
+      "lzh",
+      "ace",
+      "arc",
+      "arj",
+      "tar",
+      "tar.gz",
+      "tgz",
+      "tpz",
+      "gz",
+      "bz2",
+      "xz",
+      "z",
+      "deb",
+      "rpm",
+      "dmg",
+      "iso",
+      "img",
+      "bin"
     ]
   },
   "comments": {
@@ -164,11 +225,27 @@
     "auto_register": true,
     "timeout_seconds": 10,
     "providers": {
-      "github": {"client_id": "", "client_secret": ""},
-      "google": {"client_id": "", "client_secret": ""},
-      "microsoft": {"client_id": "", "client_secret": "", "tenant": "common"},
-      "wechat": {"app_id": "", "app_secret": ""},
-      "qq": {"app_id": "", "app_secret": ""}
+      "github": {
+        "client_id": "",
+        "client_secret": ""
+      },
+      "google": {
+        "client_id": "",
+        "client_secret": ""
+      },
+      "microsoft": {
+        "client_id": "",
+        "client_secret": "",
+        "tenant": "common"
+      },
+      "wechat": {
+        "app_id": "",
+        "app_secret": ""
+      },
+      "qq": {
+        "app_id": "",
+        "app_secret": ""
+      }
     }
   },
   "gitee_sync": {
@@ -258,9 +335,12 @@
     "oauth_server": false,
     "two_factor_auth": false,
     "email_verify": false,
-    "phone_verify": false
+    "phone_verify": false,
+    "login_captcha": false
   },
-  "admin_users": ["sysadmin"],
+  "admin_users": [
+    "sysadmin"
+  ],
   "max_note_id_length": 250,
   "max_username_length": 32,
   "max_concurrent_writes": 2,

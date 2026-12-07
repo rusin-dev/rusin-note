@@ -32,7 +32,11 @@ _TOKEN_RE = re.compile(r'name="captcha_token"[^>]*value="([^"]+)"')
 
 @pytest.fixture(autouse=True)
 def _force_slide_type():
-    """默认配置已切回图形码；本模块滑动用例显式固定 type=slide。"""
+    """v2.0 默认关闭验证码；本模块显式开启并固定 type=slide。"""
+    from app.core.feature_flags import get_all_features, set_flags
+    flags = {f["key"]: f["enabled"] for f in get_all_features()}
+    flags["login_captcha"] = True
+    set_flags(flags)
     old = config.CAPTCHA_TYPE
     config.CAPTCHA_TYPE = "slide"
     yield
