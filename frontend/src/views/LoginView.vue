@@ -33,8 +33,9 @@ async function submit() {
     try {
         const captcha = session.captchaRequired ? captchaRef.value?.payload() : undefined;
         await session.login(username.value.trim(), password.value, captcha);
-        const next = (route.query.next as string) || '/';
-        router.replace(next.startsWith('/') ? next : '/');
+        // 只接受站内绝对路径：`//evil.com` 会被浏览器当成协议相对外链
+        const next = typeof route.query.next === 'string' ? route.query.next : '';
+        router.replace(next.startsWith('/') && !next.startsWith('//') ? next : '/');
     } catch (err) {
         error.value = err instanceof Error ? err.message : '登录失败';
         // 验证码一次性：无论过期还是填错，都换一张再让用户重试

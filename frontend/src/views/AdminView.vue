@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 管理后台：功能开关 / 站点概览 / 用户目录。
+ * 管理后台：功能开关 / 站点概览 / 用户目录 / 全站通知。
  *
  * 与旧版 `/admin/features` 行为一致：保存后立即生效（服务端写存储并清页面缓存），
  * 非管理员由路由守卫挡在 404（服务端同样返回 404，双重防线）。
@@ -25,6 +25,7 @@ import {
     Link2,
     ListChecks,
     Mail,
+    Megaphone,
     MessageCircle,
     MessageSquare,
     MessagesSquare,
@@ -49,15 +50,16 @@ import {
     type AdminFeature,
     type AdminFeatureGroup,
     type AdminFeatures,
+    type AdminNoticesPage,
     type AdminOverview,
     type AdminUserPage
 } from '@/api/client';
 import { useSessionStore } from '@/stores/session';
 import { useToast } from '@/composables/useToast';
 
-type Tab = 'features' | 'overview' | 'users';
+type Tab = 'features' | 'overview' | 'users' | 'notices';
 
-const TABS: Tab[] = ['features', 'overview', 'users'];
+const TABS: Tab[] = ['features', 'overview', 'users', 'notices'];
 
 const session = useSessionStore();
 const toast = useToast();
@@ -68,7 +70,7 @@ function normalizeTab(value: unknown): Tab {
     return TABS.includes(value as Tab) ? (value as Tab) : 'features';
 }
 
-/** 面板可用 `?tab=overview|users` 深链，刷新后保持当前位置 */
+/** 面板可用 `?tab=overview|users|notices` 深链，刷新后保持当前位置 */
 const tab = ref<Tab>(normalizeTab(route.query.tab));
 const loading = ref(false);
 const saving = ref(false);
@@ -77,6 +79,14 @@ const filter = ref('');
 const features = ref<AdminFeatures | null>(null);
 const overview = ref<AdminOverview | null>(null);
 const users = ref<AdminUserPage | null>(null);
+
+// 全站通知：仅超级管理员可见的发布 / 撤回面板
+const notices = ref<AdminNoticesPage | null>(null);
+const noticeTitle = ref('');
+const noticeBody = ref('');
+const noticeUrl = ref('');
+const publishing = ref(false);
+const withdrawingId = ref('');
 
 /** key -> 待保存值（初始化自服务端，保存成功后与响应同步） */
 const draft = reactive<Record<string, boolean>>({});
@@ -204,10 +214,53 @@ async function loadUsers(page = 1) {
     userPage.value = data.page;
 }
 
+async function loadNotices() {
+    notices.value = await api.get<AdminNoticesPage>('/admin/notices');
+}
+
+async function publishNotice() {
+    if (publishing.value || !noticeTitle.value.trim()) return;
+    publishing.value = true;
+    try {
+        await api.post('/admin/notices', {
+            title: noticeTitle.value.trim(),
+            body: noticeBody.value.trim(),
+            url: noticeUrl.value.trim()
+        });
+        noticeTitle.value = '';
+        noticeBody.value = '';
+        noticeUrl.value = '';
+        await loadNotices();
+        // 管理员本人也会收到该公告，刷新侧栏红点
+        window.dispatchEvent(new Event('notifications-changed'));
+        toast.success('全站通知已发布');
+    } catch (error) {
+        toast.error(error instanceof Error ? error.message : '发布失败');
+    } finally {
+        publishing.value = false;
+    }
+}
+
+async function withdrawNotice(id: string) {
+    if (withdrawingId.value) return;
+    withdrawingId.value = id;
+    try {
+        await api.post(`/admin/notices/${encodeURIComponent(id)}/withdraw`);
+        await loadNotices();
+        window.dispatchEvent(new Event('notifications-changed'));
+        toast.success('通知已撤回，用户端不再展示');
+    } catch (error) {
+        toast.error(error instanceof Error ? error.message : '撤回失败');
+    } finally {
+        withdrawingId.value = '';
+    }
+}
+
 async function initialLoad() {
     loading.value = true;
     try {
         await Promise.all([loadFeatures(), loadOverview(), loadUsers(1)]);
+        if (tab.value === 'notices') await loadNotices();
     } catch (error) {
         toast.error(error instanceof Error ? error.message : '加载管理数据失败');
     } finally {
@@ -235,7 +288,7 @@ async function save() {
         syncDraft(data);
         toast.success(`已保存 ${data.changed?.length ?? 0} 项开关，立即生效`);
         // 功能开关影响侧栏与各页入口，刷新会话里的 features
-        await session.bootstrap();
+        await session.refresh();
     } catch (error) {
         toast.error(error instanceof Error ? error.message : '保存失败');
     } finally {
@@ -250,6 +303,7 @@ function switchTab(next: Tab) {
     }
     if (next === 'overview' && !overview.value) void loadOverview();
     if (next === 'users' && !users.value) void loadUsers(1);
+    if (next === 'notices' && !notices.value) void loadNotices();
 }
 
 watch(
@@ -260,6 +314,7 @@ watch(
             tab.value = next;
             if (next === 'overview' && !overview.value) void loadOverview();
             if (next === 'users' && !users.value) void loadUsers(1);
+            if (next === 'notices' && !notices.value) void loadNotices();
         }
     }
 );
@@ -283,7 +338,7 @@ onMounted(initialLoad);
             <div>
                 <h1 class="page-title">管理后台</h1>
                 <p class="page-sub">
-                    功能开关、站点概览与用户目录 · 当前管理员
+                    功能开关、站点概览、用户目录与全站通知 · 当前超级管理员
                     <strong>{{ session.username }}</strong>
                 </p>
             </div>
@@ -325,6 +380,14 @@ onMounted(initialLoad);
                 @click="switchTab('users')"
             >
                 <Users :size="14" /> 用户目录
+            </button>
+            <button
+                type="button"
+                class="segment"
+                :class="{ 'is-active': tab === 'notices' }"
+                @click="switchTab('notices')"
+            >
+                <Megaphone :size="14" /> 全站通知
             </button>
         </div>
 
@@ -439,6 +502,97 @@ onMounted(initialLoad);
             </section>
         </template>
 
+        <!-- 全站通知 -->
+        <template v-else-if="tab === 'notices'">
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title"><Megaphone :size="15" /> 发布全站通知</h2>
+                        <p class="card-subtitle">
+                            仅超级管理员可发布；发布后所有用户的通知铃铛显示未读小红点，时间统一按 UTC+8 显示
+                        </p>
+                    </div>
+                </div>
+                <div class="notice-form">
+                    <label class="field">
+                        <span class="field-label">标题</span>
+                        <input v-model="noticeTitle" class="input" maxlength="200" placeholder="例如：系统维护公告" />
+                    </label>
+                    <label class="field">
+                        <span class="field-label">内容（可选）</span>
+                        <textarea v-model="noticeBody" class="input" rows="4" maxlength="1000" placeholder="通知正文"></textarea>
+                    </label>
+                    <label class="field">
+                        <span class="field-label">跳转地址（可选）</span>
+                        <input v-model="noticeUrl" class="input" placeholder="站内绝对路径，如 /notes" />
+                    </label>
+                    <div class="notice-form-actions">
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            :disabled="publishing || !noticeTitle.trim()"
+                            @click="publishNotice"
+                        >
+                            <Megaphone :size="15" />
+                            {{ publishing ? '发布中…' : '发布通知' }}
+                        </button>
+                        <span class="small muted">历史通知永久保留，不会被新通知覆盖</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title">历史通知</h2>
+                        <p class="card-subtitle">共 {{ notices?.total ?? 0 }} 条，按发布时间从新到旧</p>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-ghost" @click="loadNotices">刷新</button>
+                </div>
+
+                <p v-if="!notices?.items.length" class="empty-hint">还没有发布过全站通知</p>
+                <div v-else class="notice-table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>发布时间（UTC+8）</th>
+                                <th>标题 / 内容</th>
+                                <th>发布人</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="item in notices.items" :key="item.id" :class="{ 'is-withdrawn': item.withdrawn }">
+                                <td class="mono">{{ item.time_text || '—' }}</td>
+                                <td>
+                                    <span class="notice-item-title">{{ item.title }}</span>
+                                    <span v-if="item.body" class="notice-item-body">{{ item.body }}</span>
+                                </td>
+                                <td class="mono">{{ item.publisher || '—' }}</td>
+                                <td>
+                                    <span v-if="item.withdrawn" class="tag">已撤回</span>
+                                    <span v-else class="muted">已发布</span>
+                                </td>
+                                <td>
+                                    <button
+                                        v-if="!item.withdrawn"
+                                        type="button"
+                                        class="btn btn-sm btn-ghost"
+                                        :disabled="withdrawingId === item.id"
+                                        @click="withdrawNotice(item.id)"
+                                    >
+                                        {{ withdrawingId === item.id ? '撤回中…' : '撤回' }}
+                                    </button>
+                                    <span v-else class="muted">—</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </template>
+
         <!-- 用户目录 -->
         <template v-else>
             <section class="card">
@@ -517,6 +671,47 @@ onMounted(initialLoad);
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+.notice-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 680px;
+}
+
+.notice-form textarea.input {
+    resize: vertical;
+    min-height: 84px;
+}
+
+.notice-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.notice-table-wrap {
+    overflow-x: auto;
+}
+
+.notice-item-title {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.notice-item-body {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--ui-muted-text-color);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.table tbody tr.is-withdrawn {
+    opacity: 0.55;
 }
 
 .admin-search {

@@ -5,7 +5,7 @@ from flask import (
     request, session,
 )
 
-from app.core import config
+from app.core import audit, config
 from app.core.auth import (
     check_password_complexity,
     clear_session_cookie,
@@ -188,6 +188,8 @@ def register_post():
     captcha_risk.on_register(g.client_ip, username)
 
     token = create_session(username)
+    # 注册发生在会话建立之前，请求钩子拿不到用户名，这里显式记审计日志
+    audit.record(username, "注册账号", g.client_ip, "POST", "/register")
     # 注册后回跳到发起登录的站内页面，默认进入工作台首页
     resp = make_response(redirect(login_next.consume()))
     set_session_cookie(resp, token)
@@ -230,6 +232,8 @@ def login_post():
         return redirect("/login/2fa")
 
     token = create_session(username)
+    # 登录发生在会话建立之前，请求钩子拿不到用户名，这里显式记审计日志
+    audit.record(username, "登录", g.client_ip, "POST", "/login")
     # 登录后回跳到发起登录的站内页面，默认进入工作台首页
     resp = make_response(redirect(login_next.consume()))
     set_session_cookie(resp, token)

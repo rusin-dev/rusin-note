@@ -82,14 +82,26 @@ def delete_session(token: str):
 
 # ---------- 会话 Cookie ----------
 # auth/twofa/oauth/email 共用，保证 HttpOnly/SameSite/Secure 属性一致
+# 非 HttpOnly 的轻量提示：仅表示"可能已登录"，让 SPA 首屏提前知道要不要等会话
+# 接口（前端只把它当性能提示，真正的权限判断仍以服务端会话为准）。
+AUTH_HINT_COOKIE = "rusin_auth_hint"
+
+
+def session_cookie_max_age() -> int:
+    """登录 Cookie 的有效期（秒）：开了会话超时按超时算，否则用默认值。"""
+    if config.SESSION_TIMEOUT_ENABLED:
+        return int(config.SESSION_TIMEOUT_SECONDS)
+    return config.COOKIE_MAX_AGE_DEFAULT
+
+
 def set_session_cookie(resp, token: str):
     """为响应写入登录会话 Cookie（HttpOnly + SameSite=Lax）。"""
-    if config.SESSION_TIMEOUT_ENABLED:
-        max_age = int(config.SESSION_TIMEOUT_SECONDS)
-    else:
-        max_age = config.COOKIE_MAX_AGE_DEFAULT
+    max_age = session_cookie_max_age()
     resp.set_cookie(config.SESSION_COOKIE, value=token, max_age=max_age,
                     httponly=True, samesite="Lax",
+                    secure=config.SECURE_COOKIES, path="/")
+    resp.set_cookie(AUTH_HINT_COOKIE, value="1", max_age=max_age,
+                    httponly=False, samesite="Lax",
                     secure=config.SECURE_COOKIES, path="/")
     return resp
 
@@ -97,6 +109,7 @@ def set_session_cookie(resp, token: str):
 def clear_session_cookie(resp):
     """清除登录会话 Cookie。"""
     resp.delete_cookie(config.SESSION_COOKIE, path="/")
+    resp.delete_cookie(AUTH_HINT_COOKIE, path="/")
     return resp
 
 

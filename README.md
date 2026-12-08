@@ -48,7 +48,7 @@ v4.0.0 起默认前端切换为 Vue 3 单页应用：服务端只提供 `/api/v1
 - **笔记组织**：标签（自动补全 + 列表筛选）、文件夹、置顶，以及批量导入 / 导出（ZIP 或单文件 Markdown，同名跳过不覆盖）；编辑页输入 `#` 可快捷引用自己的笔记。
 - **图床与附件**：粘贴 / 拖拽上传图片（PNG / JPEG / GIF / WebP，魔数校验，公开可读）与任意文件附件（扩展名黑名单 + 配额）；附件默认仅登录用户可下载，并有单用户并发闸门防止慢速长连接霸占 worker。
 - **评论与犇犇动态**：笔记 / 分享页评论（可匿名、冷却、分页）；内置持久化轻量动态流犇犇，登录可发布、未登录可浏览。
-- **首页工作台**：登录后展示最近编辑笔记与待办清单，顶部公告横幅读取仓库根目录 `NOTICE.txt` 首行。
+- **首页工作台**：登录后展示最近编辑笔记与待办清单。
 - **组织 / 团队协作**：Owner / Admin / Member 三级角色，邀请码 / 公开 / 审批三种加入方式；组织笔记独立存储，与个人笔记完全隔离；团队简介支持 Markdown 与 LaTeX（`$...$` / `$$...$$`）渲染。
 - **账号与登录安全（可选）**：GitHub / Google / Microsoft / 微信 / QQ 第三方登录（OAuth 2.0，总开关默认关闭）、基于 TOTP 的两步验证（含一次性恢复码）、邮箱 / 手机号验证与验证码免密登录；均可在 `/admin/features` 独立启停。
 - **登录验证码（可配置）**：默认启用 SVG 图形验证码（矢量路径渲染、不含可读文本节点）；在 `config.json` 将 `captcha.type` 设为 `slide` 可切换为滑动拼图行为验证（随机阻尼手感 + 拖动轨迹可疑度 + IP 风险分静默累计与逐步升级），松手即校验、未对齐或拖拽中断自动换新图；整体受 `login_captcha` 功能开关控制。
@@ -126,7 +126,6 @@ python tests/frontend_check.py          # 前端语法检查（Jinja2 + 内联 C
 ```plaintext
 rusin-note/
 ├─ config.json          配置项（详见 docs/configuration.md）
-├─ NOTICE.txt           首页公告横幅内容（取第一个非空行）
 ├─ README.md / README_en.md
 ├─ requirements.txt / requirements-dev.txt / pytest.ini
 ├─ vercel.json          Vercel 无服务器部署配置

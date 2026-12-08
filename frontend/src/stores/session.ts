@@ -3,6 +3,9 @@ import { defineStore } from 'pinia';
 
 import { api, setCsrfToken, type SessionInfo, type SessionUser } from '@/api/client';
 
+/** 并发的 bootstrap 共用同一个 Promise，避免首屏被多个守卫重复请求拖慢。 */
+let bootstrapPromise: Promise<void> | null = null;
+
 interface SessionState {
     ready: boolean;
     user: SessionUser | null;
@@ -42,16 +45,26 @@ export const useSessionStore = defineStore('session', {
             setCsrfToken(info.csrf);
             document.title = info.site?.name || '如形の笔记';
         },
-        async bootstrap() {
-            try {
-                const info = await api.get<SessionInfo>('/auth/session');
-                this.apply(info);
-                this.lastError = '';
-            } catch (error) {
-                this.lastError = error instanceof Error ? error.message : '会话初始化失败';
-            } finally {
-                this.ready = true;
+        bootstrap() {
+            if (!bootstrapPromise) {
+                bootstrapPromise = (async () => {
+                    try {
+                        const info = await api.get<SessionInfo>('/auth/session');
+                        this.apply(info);
+                        this.lastError = '';
+                    } catch (error) {
+                        this.lastError = error instanceof Error ? error.message : '会话初始化失败';
+                    } finally {
+                        this.ready = true;
+                    }
+                })();
             }
+            return bootstrapPromise;
+        },
+        /** 登录/登出/设置变更后强制重新拉取一次会话。 */
+        refresh() {
+            bootstrapPromise = null;
+            return this.bootstrap();
         },
         async login(username: string, password: string, captcha?: Record<string, string>) {
             const result = await api.post<{ user: SessionUser; csrf: string }>('/auth/login', {
@@ -61,7 +74,7 @@ export const useSessionStore = defineStore('session', {
             });
             this.csrf = result.csrf;
             setCsrfToken(result.csrf);
-            await this.bootstrap();
+            await this.refresh();
             return result.user;
         },
         async register(payload: {
@@ -76,7 +89,7 @@ export const useSessionStore = defineStore('session', {
             );
             this.csrf = result.csrf;
             setCsrfToken(result.csrf);
-            await this.bootstrap();
+            await this.refresh();
             return result.user;
         },
         async logout() {
@@ -84,7 +97,7 @@ export const useSessionStore = defineStore('session', {
                 await api.post('/auth/logout');
             } finally {
                 this.user = null;
-                await this.bootstrap();
+                await this.refresh();
             }
         },
         async changePassword(current: string, next: string, confirm: string) {

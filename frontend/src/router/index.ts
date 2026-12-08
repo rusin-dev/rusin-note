@@ -1,4 +1,9 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import {
+    createRouter,
+    createWebHistory,
+    type RouteLocationNormalized,
+    type RouteRecordRaw
+} from 'vue-router';
 
 import { useSessionStore } from '@/stores/session';
 
@@ -44,6 +49,12 @@ const routes: RouteRecordRaw[] = [
         name: 'settings',
         component: () => import('@/views/SettingsView.vue'),
         meta: { title: '设置', navKey: 'settings', requiresAuth: true }
+    },
+    {
+        path: '/admin/audit-logs',
+        name: 'admin-audit',
+        component: () => import('@/views/AdminAuditView.vue'),
+        meta: { title: '审计日志', navKey: 'admin-audit', requiresAuth: true, adminOnly: true }
     },
     {
         path: '/admin',
@@ -114,12 +125,22 @@ const router = createRouter({
     }
 });
 
-router.beforeEach(async (to) => {
-    const session = useSessionStore();
-    if (!session.ready) {
-        await session.bootstrap();
-    }
+/**
+ * 服务端在写登录 Cookie 时同步写一个非 HttpOnly 的 `rusin_auth_hint`。
+ * 它只是"这个浏览器可能持有会话"的性能提示，**绝不能当作登录态来源**：
+ * 老会话（提示 Cookie 上线前登录的）、换过浏览器/清过 Cookie、后端进程未重启
+ * 等情况都会让提示缺失，而会话本身完全有效。
+ */
+function hasAuthHint(): boolean {
+    return document.cookie.split(';').some((part) => part.trim() === 'rusin_auth_hint=1');
+}
 
+/** 需要先知道"到底有没有登录"才能决定渲染哪一页的路由。 */
+function needsSession(to: RouteLocationNormalized): boolean {
+    return Boolean(to.meta.requiresAuth || to.meta.guestOnly || to.meta.adminOnly);
+}
+
+function decide(to: RouteLocationNormalized, session: ReturnType<typeof useSessionStore>) {
     if (to.meta.requiresAuth && !session.isLoggedIn) {
         return { path: '/login', query: { next: to.fullPath } };
     }
@@ -131,6 +152,24 @@ router.beforeEach(async (to) => {
         return { name: 'not-found' };
     }
     return true;
+}
+
+router.beforeEach(async (to) => {
+    const session = useSessionStore();
+    if (!session.ready) {
+        // 关键：**不要先猜一个页面、等会话回来再纠正**。
+        // 猜"未登录"会先把登录页渲染出来（用户看到闪一下登录框），而纠正导航
+        // 落到 /login 时又会被 guestOnly 规则改写成 `/`——于是从被刷新的页面
+        // 被甩到工作台。受保护页/仅访客页/管理页因此必须等会话接口返回。
+        if (needsSession(to) || hasAuthHint()) {
+            await session.bootstrap();
+        } else {
+            // 匿名可读页（公开笔记、分享、犇犇…）：不必等会话，先渲染内容。
+            // bootstrap 仍在并行进行，回来后侧边栏等由响应式状态自然更新。
+            void session.bootstrap();
+        }
+    }
+    return decide(to, session);
 });
 
 router.afterEach((to) => {

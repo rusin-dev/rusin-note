@@ -12,7 +12,7 @@ import time
 
 from flask import Flask, abort, g, request
 
-from app.core import config
+from app.core import audit, config
 from app.core.auth import get_session_user, purge_expired_sessions
 from app.core.i18n import detect_lang_from_request, t
 from app.core.ip_utils import analyze_client_ip, ip_in_any, note_ignored_proxy_headers
@@ -97,3 +97,24 @@ def register_request_hooks(app: Flask) -> None:
         g.simple_mode = get_simple_mode(g.current_user) if g.current_user else False
         if config.SERVERLESS:
             _opportunistic_cleanup()
+
+    @app.after_request
+    def _audit_operation(resp):
+        """审计日志采集：记录已登录用户的成功写操作（见 app/core/audit.py）。
+
+        放在 after_request：此时响应状态码已知，可只记录真正生效（< 400）的操作；
+        采集失败只写日志，不影响响应本身。登录/注册/登出由认证视图显式记录。
+        """
+        try:
+            username = getattr(g, "current_user", None)
+            if username and request.method in audit.WRITE_METHODS:
+                audit.record_request(
+                    username,
+                    getattr(g, "client_ip", "") or "",
+                    request.method,
+                    request.path,
+                    resp.status_code,
+                )
+        except Exception as e:  # 审计不能影响主流程
+            logger.warning("审计日志采集失败: %s", e)
+        return resp

@@ -89,6 +89,14 @@ def notifications_list():
     })
 
 
+@bp.route("/notifications/unread")
+@login_required
+@limiter.limit(_limit_get)
+def notifications_unread():
+    """轻量未读数：侧栏铃铛红点用，避免拉取完整通知列表。"""
+    return ok({"unread": notifications.unread_count(g.current_user)})
+
+
 @bp.route("/notifications/read", methods=["POST"])
 @login_required
 @limiter.limit(_limit_write)

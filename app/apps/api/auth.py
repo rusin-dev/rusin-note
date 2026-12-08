@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from flask import g, make_response
 
-from app.core import config
+from app.core import audit, config
 from app.core.auth import (
     check_password_complexity,
     clear_session_cookie,
@@ -156,6 +156,8 @@ def auth_login():
         pass
 
     token = create_session(username)
+    # 登录发生在会话建立之前，请求钩子拿不到用户名，这里显式记审计日志
+    audit.record(username, "登录", getattr(g, "client_ip", ""), "POST", "/api/v1/auth/login")
     resp = make_response(ok({
         "user": _user_payload(username),
         "csrf": csrf_token(),
@@ -202,6 +204,7 @@ def auth_register():
         pass
 
     token = create_session(username)
+    audit.record(username, "注册账号", getattr(g, "client_ip", ""), "POST", "/api/v1/auth/register")
     resp = make_response(ok({"user": _user_payload(username), "csrf": csrf_token()}, 201))
     set_session_cookie(resp, token)
     return resp

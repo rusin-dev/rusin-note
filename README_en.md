@@ -34,7 +34,7 @@
 - **Image hosting and attachments**: Paste/drag image uploads (PNG/JPEG/GIF/WebP, validated by file signature), and attachments of arbitrary type (extension blacklist + quotas). Attachments require login to download by default, with a per-user in-flight concurrency gate that keeps slow/parallel connections from occupying workers.
 - **Comments and benben feed**: Comments on note / share pages (anonymous allowed, cooldown, pagination) and a persistent lightweight benben feed (post when signed in, read anonymously).
 - **Organizations and collaboration**: Owner / Admin / Member roles, invitation-code / public / approval join modes, and organization notes stored in an isolated namespace, fully separated from personal notes. Organization descriptions render as Markdown with LaTeX (`$...$` / `$$...$$`).
-- **Homepage workbench**: When signed in, the homepage shows recently edited notes and a to-do list, with a notice banner that reads the first non-empty line of `NOTICE.txt`.
+- **Homepage workbench**: When signed in, the homepage shows recently edited notes and a to-do list.
 - **Login captcha (configurable)**: An SVG image captcha is enabled by default (vector-path glyphs, no readable text nodes). Set `captcha.type` to `slide` in `config.json` to switch to a slide-puzzle behavioral captcha (randomized damping feel + drag-trajectory suspicion + a silently accumulating IP risk score with progressive tightening); verification runs when the slider is released, and a misaligned or interrupted drag automatically loads a fresh puzzle. Governed by the `login_captcha` feature flag.
 - **Multi-language and personalization**: Built-in Simplified Chinese / English (manual switch or browser-language fallback); per-user settings for simple mode, change password, and change username (all data migrated automatically).
 - **Feature flags**: Admins toggle public notes, benben, share links, registration, images/attachments, comments, LaTeX, highlighting, and more at `/admin/features`; changes persist and take effect without restarting, and disabled routes return 404 with their entry points hidden.
@@ -109,7 +109,6 @@ Advanced deployment topics:
 ```plaintext
 rusin-note/
 ├─ config.json          configuration (see docs/configuration-en.md)
-├─ NOTICE.txt           homepage notice banner content (first non-empty line)
 ├─ README.md / README_en.md
 ├─ requirements.txt / requirements-dev.txt / pytest.ini
 ├─ vercel.json          Vercel serverless configuration

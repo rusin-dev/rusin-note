@@ -16,6 +16,7 @@ import {
     MessagesSquare,
     Palette,
     PanelLeftOpen,
+    ScrollText,
     Settings,
     Share2,
     Shield,
@@ -24,6 +25,21 @@ import {
 } from 'lucide-vue-next';
 
 import { useSessionStore } from '@/stores/session';
+
+/** 导航项：children 用于「管理后台」下的二级入口（如审计日志） */
+interface NavItem {
+    key: string;
+    label: string;
+    to: string;
+    icon: unknown;
+    children?: NavItem[];
+}
+
+interface NavGroup {
+    key: string;
+    label: string;
+    items: NavItem[];
+}
 
 const props = withDefaults(
     defineProps<{
@@ -46,7 +62,7 @@ const router = useRouter();
 
 const showText = computed(() => !props.collapsed || props.mode === 'mobile');
 
-const navGroups = computed(() => [
+const navGroups = computed<NavGroup[]>(() => [
     {
         key: 'notes',
         label: '笔记',
@@ -75,7 +91,23 @@ const navGroups = computed(() => [
               {
                   key: 'admin',
                   label: '管理',
-                  items: [{ key: 'admin', label: '管理后台', to: '/admin', icon: Shield }]
+                  items: [
+                      {
+                          key: 'admin',
+                          label: '管理后台',
+                          to: '/admin',
+                          icon: Shield,
+                          // 「管理后台」下的二级入口
+                          children: [
+                              {
+                                  key: 'admin-audit',
+                                  label: '审计日志',
+                                  to: '/admin/audit-logs',
+                                  icon: ScrollText
+                              }
+                          ]
+                      }
+                  ]
               }
           ]
         : [])
@@ -83,6 +115,11 @@ const navGroups = computed(() => [
 
 function isActive(key: string): boolean {
     return props.activeKey === key;
+}
+
+/** 父项下有激活的子项时，父项保持弱高亮（避免只剩子项亮着显得突兀） */
+function hasActiveChild(item: NavItem): boolean {
+    return Boolean(item.children?.some((child) => isActive(child.key)));
 }
 
 async function handleLogout() {
@@ -96,7 +133,7 @@ async function handleLogout() {
     <div class="sidebar-surface" :class="{ 'is-collapsed': collapsed, 'is-mobile': mode === 'mobile' }">
         <div class="sidebar-header">
             <RouterLink to="/" class="brand-lockup" aria-label="返回工作台" @click="emit('close')">
-                <img class="brand-logo" src="/favicon.ico" alt="" width="26" height="26" />
+                <img class="brand-logo" src="/logo.webp" alt="" width="26" height="26" decoding="async" />
                 <span v-if="showText" class="brand-text">{{ session.siteName }}</span>
             </RouterLink>
             <button
@@ -141,14 +178,38 @@ async function handleLogout() {
                         <RouterLink
                             :to="item.to"
                             class="nav-link"
-                            :class="{ 'is-active': isActive(item.key) }"
+                            :class="{ 'is-active': isActive(item.key), 'has-active-child': hasActiveChild(item) }"
                             :title="collapsed ? item.label : undefined"
                             :aria-label="item.label"
                             @click="emit('close')"
                         >
-                            <component :is="item.icon" class="nav-icon" :size="17" />
+                            <span v-if="item.key === 'notifications'" class="nav-icon-wrap">
+                                <component :is="item.icon" class="nav-icon" :size="17" />
+                                <span
+                                    v-if="unread > 0"
+                                    class="nav-unread-dot"
+                                    :title="`${unread} 条未读通知`"
+                                    :aria-label="`${unread} 条未读通知`"
+                                ></span>
+                            </span>
+                            <component v-else :is="item.icon" class="nav-icon" :size="17" />
                             <span v-if="showText" class="nav-label">{{ item.label }}</span>
                         </RouterLink>
+                        <!-- 二级入口：仅展开态渲染，收起成 64px 轨道时只留父项图标 -->
+                        <ul v-if="showText && item.children?.length" class="nav-sublist">
+                            <li v-for="sub in item.children" :key="sub.key">
+                                <RouterLink
+                                    :to="sub.to"
+                                    class="nav-link nav-sublink"
+                                    :class="{ 'is-active': isActive(sub.key) }"
+                                    :aria-label="sub.label"
+                                    @click="emit('close')"
+                                >
+                                    <component :is="sub.icon" class="nav-icon" :size="17" />
+                                    <span class="nav-label">{{ sub.label }}</span>
+                                </RouterLink>
+                            </li>
+                        </ul>
                     </li>
                 </ul>
             </div>
@@ -188,3 +249,24 @@ async function handleLogout() {
         </div>
     </div>
 </template>
+
+<style scoped>
+/* 通知铃铛右上角未读小红点：随图标定位，展开/收起态都贴着图标 */
+.nav-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.nav-unread-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 0 2px var(--ui-card-color, #fff);
+    pointer-events: none;
+}
+</style>

@@ -4,7 +4,7 @@ import os
 import secrets
 import threading
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 
 from app.core import config
 from app.core.background import start_background_threads
@@ -127,6 +127,15 @@ def create_app() -> Flask:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        # SPA 静态资源：哈希文件名可永久缓存；图标使用短缓存便于后续替换。
+        # index.html 在 web 蓝图里显式 no-store，不受这里影响。
+        if resp.status_code == 200:
+            if request.path.startswith("/static/spa/assets/"):
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            elif request.path.startswith("/static/spa/") and request.path.endswith(
+                (".webp", ".ico", ".svg", ".png")
+            ):
+                resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
 
     if not app.config.get("TESTING") and not config.SERVERLESS:

@@ -4,7 +4,6 @@ import { createPinia } from 'pinia';
 import App from '@/App.vue';
 import router from '@/router';
 import { initTheme } from '@/lib/theme';
-import { useSessionStore } from '@/stores/session';
 import '@/styles/base.css';
 import '@/styles/ui.css';
 import '@/styles/layout.css';
@@ -19,8 +18,6 @@ const pinia = createPinia();
 app.use(pinia);
 app.use(router);
 
-// 先拉取会话（含 CSRF 令牌），会话失败也继续挂载 —— 页面仍可展示登录入口
-const session = useSessionStore(pinia);
-session.bootstrap().finally(() => {
-    app.mount('#app');
-});
+// 首屏不再等待会话接口：JS 一就绪就挂载，路由守卫只在真正需要登录态时
+// 等待同一个 bootstrap Promise。会话接口并行拉取，失败也不影响页面展示。
+app.mount('#app');

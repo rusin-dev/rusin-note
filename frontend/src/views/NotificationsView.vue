@@ -18,12 +18,23 @@ function timeOf(item: NotificationItem): number {
     return (item.created_at || item.time || 0) as number;
 }
 
+/** 服务端已按时间倒序，这里再排一次，避免后续接口变更导致顺序不一致 */
+function sortItems(items: NotificationItem[]): NotificationItem[] {
+    return [...items].sort((a, b) => timeOf(b) - timeOf(a));
+}
+
+function notifyShell() {
+    // 通知页已读状态变化后，立刻让侧栏铃铛红点同步
+    window.dispatchEvent(new Event('notifications-changed'));
+}
+
 async function load() {
     loading.value = true;
     try {
         const data = await api.get<{ items: NotificationItem[]; unread: number }>('/notifications');
-        items.value = data.items;
+        items.value = sortItems(data.items);
         unread.value = data.unread;
+        notifyShell();
     } catch (error) {
         toast.error(error instanceof Error ? error.message : '加载通知失败');
     } finally {
@@ -36,6 +47,7 @@ async function markAll() {
         const data = await api.post<{ unread: number }>('/notifications/read', { all: true });
         unread.value = data.unread;
         items.value = items.value.map((item) => ({ ...item, read: true }));
+        notifyShell();
         toast.success('已全部标记为已读');
     } catch (error) {
         toast.error(error instanceof Error ? error.message : '操作失败');
@@ -48,6 +60,7 @@ async function markOne(item: NotificationItem) {
         const data = await api.post<{ unread: number }>('/notifications/read', { id: item.id });
         unread.value = data.unread;
         item.read = true;
+        notifyShell();
     } catch {
         /* 静默失败，不打断阅读 */
     }
@@ -81,21 +94,37 @@ onMounted(load);
         </div>
 
         <div v-else class="notice-list">
-            <button
+            <div
                 v-for="item in items"
                 :key="item.id"
-                type="button"
                 class="notice-row card"
                 :class="{ 'is-unread': !item.read }"
+                role="button"
+                tabindex="0"
                 @click="markOne(item)"
+                @keydown.enter="markOne(item)"
             >
                 <span class="notice-dot" :class="{ 'is-on': !item.read }"></span>
                 <span class="notice-body">
-                    <span class="notice-title">{{ item.title || '通知' }}</span>
+                    <span class="notice-title">
+                        <span v-if="item.kind === 'site'" class="site-tag">全站</span>
+                        <!-- 带跳转地址的通知：标题可点击，点击即标记已读并跳转（后端已校验为站内绝对路径） -->
+                        <a
+                            v-if="item.url"
+                            class="notice-title-link"
+                            :href="item.url"
+                            @click.stop="markOne(item)"
+                        >{{ item.title || '通知' }}</a>
+                        <template v-else>{{ item.title || '通知' }}</template>
+                    </span>
                     <span v-if="item.body" class="notice-text">{{ item.body }}</span>
-                    <span class="notice-time">{{ formatRelative(timeOf(item)) }}</span>
+                    <span class="notice-time">
+                        <span class="mono">{{ item.time_text || '—' }}</span>
+                        <span class="notice-tz">UTC+8</span>
+                        <span class="notice-relative">· {{ formatRelative(timeOf(item)) }}</span>
+                    </span>
                 </span>
-            </button>
+            </div>
         </div>
     </div>
 </template>
@@ -146,6 +175,28 @@ onMounted(load);
     font-weight: 600;
 }
 
+.notice-title-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.notice-title-link:hover {
+    color: var(--ui-primary-color);
+    text-decoration: underline;
+}
+
+.site-tag {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    border: 1px solid var(--ui-border-color);
+    color: var(--ui-muted-text-color);
+    font-size: 10.5px;
+    font-weight: 500;
+    vertical-align: 1px;
+}
+
 .notice-text {
     font-size: 12.5px;
     color: var(--ui-secondary-text-color);
@@ -153,7 +204,22 @@ onMounted(load);
 }
 
 .notice-time {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
     font-size: 11.5px;
     color: var(--ui-muted-text-color);
+}
+
+.notice-tz {
+    font-size: 10.5px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--ui-text-color) 6%, transparent);
+}
+
+.notice-relative {
+    opacity: 0.85;
 }
 </style>

@@ -4,6 +4,7 @@ import html
 import re
 import time
 import urllib.parse
+from datetime import datetime, timedelta, timezone
 
 
 def format_size(size) -> str:
@@ -26,6 +27,20 @@ def format_note_time(mtime) -> str:
     try:
         return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime))
     except (ValueError, OverflowError, OSError):
+        return ""
+
+
+# 通知时间统一按 UTC+8 显示，不依赖服务器所在时区
+UTC8 = timezone(timedelta(hours=8))
+
+
+def format_utc8_time(mtime) -> str:
+    """将 epoch 秒格式化为 UTC+8 的 YYYY-MM-DD HH:MM:SS（通知展示用）"""
+    if not mtime:
+        return ""
+    try:
+        return datetime.fromtimestamp(float(mtime), UTC8).strftime("%Y-%m-%d %H:%M:%S")
+    except (ValueError, OverflowError, OSError, TypeError):
         return ""
 
 
@@ -752,27 +767,6 @@ def render_markdown_alerts_head() -> str:
         "})();\n"
         "</script>"
     ).replace("__LABELS__", labels).replace("__ICONS__", icons)
-
-
-def read_notice_first_line() -> str:
-    """读取仓库根目录 NOTICE.txt 的第一行文本，供首页横幅展示。
-
-    NOTICE.txt 不存在、读取失败或整体内容为空时返回空串（首页不渲染横幅）；
-    返回前去掉首尾空白，并跳过最前面的空行，避免横幅出现空白条。
-    """
-    from app.core import config
-    try:
-        with open(config.NOTICE_FILE, "r", encoding="utf-8-sig") as f:
-            content = f.read()
-    except (OSError, IOError):
-        return ""
-    if not content.strip():
-        return ""
-    for line in content.splitlines():
-        line = line.strip()
-        if line:
-            return line
-    return ""
 
 
 def read_disclaimer(lang: str) -> str:

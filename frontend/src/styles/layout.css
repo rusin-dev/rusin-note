@@ -17,6 +17,9 @@
 .app-shell.is-mobile .app-main,
 .app-shell.is-bare .app-main {
     padding-left: 0;
+    /* 首屏 bare 页的 --ui-sider-current-width 从 240px 变成 0，
+       若保留 padding-left 过渡会产生一次非合成动画和整页布局偏移（CLS）。 */
+    transition: none;
 }
 
 .page-container {
@@ -298,6 +301,32 @@
 .nav-label {
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* 二级入口（「管理后台」下的「审计日志」等）：与一级入口同宽对齐。
+   之前给 ul 加了 16px 左缩进，图标、文字和激活指示条都会比其它导航项右移。 */
+.nav-sublist {
+    list-style: none;
+    margin: 2px 0 2px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nav-sublink {
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+}
+
+/* 父项下有激活子项：保持文字高亮，但不占用激活底色 */
+.nav-link.has-active-child {
+    color: var(--ui-text-color);
+}
+
+.sidebar-surface.is-collapsed .nav-sublist {
+    display: none;
 }
 
 /* 收起态：只留图标，居中 */

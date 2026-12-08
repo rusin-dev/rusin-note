@@ -41,7 +41,7 @@ onMounted(load);
     <div class="explore-shell">
         <header class="explore-top">
             <RouterLink class="explore-brand" to="/">
-                <img src="/favicon.ico" alt="" width="24" height="24" />
+                <img src="/logo.webp" alt="" width="24" height="24" decoding="async" />
                 <span>{{ session.siteName }}</span>
             </RouterLink>
             <div class="explore-actions">

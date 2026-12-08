@@ -110,6 +110,11 @@ DEFAULT_CONFIG = {
         "max_items": 100,
         "max_length": 200
     },
+    "audit": {                                  # 审计日志（管理后台「审计日志」页）
+        "enabled": True,                        # 关掉后不再采集写操作记录
+        "max_entries": 2000,                    # 持久化条数上限，超出丢弃最旧
+        "exclude_ips": ["127.0.0.1"]            # 展示时过滤掉的 IP（本机回环噪音）
+    },
     "note_editor": {
         "live_preview_default": False,
         "markdown_manual_url": "https://markdown.com.cn"
@@ -577,6 +582,22 @@ try:
 except (TypeError, ValueError):
     BENBEN_MAX_HEIGHT_PX = 280
 
+# ---------- 审计日志 ----------
+AUDIT_CFG = config.get("audit", DEFAULT_CONFIG["audit"])
+AUDIT_ENABLED = bool(AUDIT_CFG.get("enabled", True))
+# 持久化条数上限（超出丢弃最旧），非法值回落默认 2000
+try:
+    AUDIT_MAX_ENTRIES = int(AUDIT_CFG.get("max_entries", 2000))
+    if AUDIT_MAX_ENTRIES <= 0:
+        AUDIT_MAX_ENTRIES = 2000
+except (TypeError, ValueError):
+    AUDIT_MAX_ENTRIES = 2000
+# 展示时过滤掉的 IP：默认只滤本机回环，避免管理员自己调试的记录刷屏
+_exclude_ips = AUDIT_CFG.get("exclude_ips", ["127.0.0.1"])
+if not isinstance(_exclude_ips, (list, tuple, set)):
+    _exclude_ips = ["127.0.0.1"]
+AUDIT_EXCLUDE_IPS = frozenset(str(ip).strip() for ip in _exclude_ips if str(ip).strip())
+
 # ---------- 笔记编辑器 ----------
 # 实时渲染默认关闭（选择存 localStorage）
 NOTE_EDITOR_CFG = config.get("note_editor", DEFAULT_CONFIG["note_editor"])
@@ -627,8 +648,6 @@ except (TypeError, ValueError):
 
 # 项目根目录
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-# 首页横幅：NOTICE.txt 第一行（空则不展示）
-NOTICE_FILE = os.path.join(BASE_DIR, "NOTICE.txt")
 DOCS_DIR = os.path.join(BASE_DIR, "docs")
 
 # ---------- 工作台待办 ----------

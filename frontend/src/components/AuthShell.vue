@@ -20,7 +20,7 @@ const highlights = computed(() => [
         <aside class="auth-brand">
             <div class="auth-brand-inner">
                 <div class="auth-logo">
-                    <img src="/favicon.ico" alt="" width="34" height="34" />
+                    <img src="/logo.webp" alt="" width="34" height="34" decoding="async" />
                     <span>{{ session.siteName }}</span>
                 </div>
                 <h1 class="auth-tagline">把碎片想法<br />放进一个随时可用的剪贴板</h1>

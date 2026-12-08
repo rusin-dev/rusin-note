@@ -115,7 +115,7 @@ async function refreshUnread() {
     }
     try {
         const data = await import('@/api/client').then(({ api }) =>
-            api.get<{ unread: number }>('/notifications')
+            api.get<{ unread: number }>('/notifications/unread')
         );
         unread.value = data.unread || 0;
     } catch {
@@ -136,15 +136,25 @@ const removeAfter = router.afterEach(() => {
     refreshUnread();
 });
 
+let unreadTimer: number | undefined;
+
 onMounted(() => {
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('keydown', onKeydown);
+    // 通知页标记已读、管理端撤回/发布后立即刷新铃铛红点
+    window.addEventListener('notifications-changed', refreshUnread);
+    // 其他用户被撤回公告时没有推送通道：页面可见时每分钟拉一次轻量未读数
+    unreadTimer = window.setInterval(() => {
+        if (document.visibilityState === 'visible') void refreshUnread();
+    }, 60000);
     refreshUnread();
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('resize', onResize);
     window.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('notifications-changed', refreshUnread);
+    if (unreadTimer !== undefined) window.clearInterval(unreadTimer);
     removeBefore();
     removeAfter();
 });
@@ -205,7 +215,8 @@ watch(() => session.isLoggedIn, refreshUnread);
         <main class="app-main">
             <div class="page-container" :class="{ 'is-bare': bare }">
                 <RouterView v-slot="{ Component }">
-                    <Transition name="page" mode="out-in">
+                    <!-- bare 页（登录/注册/公开页）首屏不做路由过渡，避免非合成动画与布局偏移 -->
+                    <Transition :name="bare ? '' : 'page'" mode="out-in">
                         <component :is="Component" />
                     </Transition>
                 </RouterView>

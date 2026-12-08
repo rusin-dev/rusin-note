@@ -61,7 +61,7 @@ onMounted(load);
     <div class="public-shell">
         <header class="public-top">
             <RouterLink class="public-brand" to="/">
-                <img src="/favicon.ico" alt="" width="24" height="24" />
+                <img src="/logo.webp" alt="" width="24" height="24" decoding="async" />
                 <span>{{ session.siteName }}</span>
             </RouterLink>
             <div class="public-actions">

@@ -43,7 +43,7 @@
             {% endif %}
             {% if item.body %}<div class="notif-item-body">{{ item.body|e }}</div>{% endif %}
         </div>
-        <time class="notif-item-time">{{ item.created_at|format_note_time }}</time>
+        <time class="notif-item-time">{{ item.time_text or (item.created_at|format_note_time) }} UTC+8</time>
         {% if not item.read %}
         <form class="notif-read-form" method="POST" action="/user/{{ username|e }}/notifications/read">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

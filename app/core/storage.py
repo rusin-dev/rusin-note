@@ -83,6 +83,9 @@ KV_FILE_MAP = {
     "captcha_ip_risk": "captcha_ip_risk.json",
     "captcha_risk_flags": "captcha_risk_flags.json",
     "notifications": "notifications.json",
+    # 全站通知：公告本身只存一份，用户侧按 notice_reads 记录已读；撤回只改公告状态
+    "site_notices": "site_notices.json",
+    "notice_reads": "notice_reads.json",
     "gitee_sync_connections": "gitee_sync_connections.json",
     "gitee_sync_state": "gitee_sync_state.json",
     "gitee_sync_outbox": "gitee_sync_outbox.json",
@@ -99,6 +102,8 @@ KV_FILE_MAP = {
     "org_join_requests": "org_join_requests.json",
     # 笔记标题
     "note_titles": "note_titles.json",
+    # 审计日志（管理后台「审计日志」页数据源，见 app/core/audit.py）
+    "audit_logs": "audit_logs.json",
 }
 # .secret_key 存纯文本（非 JSON），兼容旧版
 _RAW_TEXT_KEYS = {"secret_key"}

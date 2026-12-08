@@ -295,6 +295,9 @@ export interface NotificationItem {
     url?: string;
     read?: boolean;
     created_at?: number;
+    /** UTC+8 的具体发布时间 YYYY-MM-DD HH:MM:SS */
+    time_text?: string;
+    publisher?: string;
     time?: number;
 }
 
@@ -372,4 +375,48 @@ export interface AdminUserPage {
     per_page: number;
     pages: number;
     query: string;
+}
+
+/** 管理端全站通知（含撤回状态） */
+export interface AdminSiteNotice {
+    id: string;
+    kind: string;
+    title: string;
+    body: string;
+    url: string;
+    publisher: string;
+    created_at: number;
+    /** UTC+8 的具体发布时间 */
+    time_text: string;
+    withdrawn: boolean;
+    withdrawn_at: number;
+}
+
+export interface AdminNoticesPage {
+    items: AdminSiteNotice[];
+    total: number;
+}
+
+/** 审计日志单条记录：用户名 / IP / 操作内容 / 操作时间 */
+export interface AdminAuditItem {
+    id: string;
+    user: string;
+    ip: string;
+    action: string;
+    method: string;
+    path: string;
+    /** Unix 秒 */
+    time: number;
+    time_text: string;
+}
+
+export interface AdminAuditPage {
+    items: AdminAuditItem[];
+    total: number;
+    page: number;
+    per_page: number;
+    pages: number;
+    query: string;
+    /** 展示时被过滤掉的 IP（默认含 127.0.0.1） */
+    excluded_ips: string[];
 }

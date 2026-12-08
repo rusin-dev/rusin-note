@@ -1,11 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-{% if notice %}
-<div class="home-notice" role="status">
-    <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
-    <span class="home-notice-text">{{ notice|e }}</span>
-</div>
-{% endif %}
 {% if current_user %}
 {# ===== 登录后首页：产品风格互动落地页 ===== #}
 {% if oauth_terms_notice %}

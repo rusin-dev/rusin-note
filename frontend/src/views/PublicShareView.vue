@@ -63,7 +63,7 @@ onMounted(load);
     <div class="share-shell">
         <header class="share-top">
             <RouterLink class="share-brand" to="/">
-                <img src="/favicon.ico" alt="" width="24" height="24" />
+                <img src="/logo.webp" alt="" width="24" height="24" decoding="async" />
                 <span>如形の笔记</span>
             </RouterLink>
             <div class="share-actions">

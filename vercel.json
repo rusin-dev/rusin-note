@@ -7,7 +7,6 @@
         "includeFiles": [
           "app/**",
           "templates/**",
-          "NOTICE.txt",
           "config.json",
           "requirements.txt"
         ]

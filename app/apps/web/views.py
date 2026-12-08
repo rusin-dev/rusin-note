@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import os
 
-from flask import Blueprint, current_app, make_response, send_from_directory
+from flask import Blueprint, current_app, g, make_response, request, send_from_directory
+
+from app.core import config
+from app.core.auth import AUTH_HINT_COOKIE, session_cookie_max_age
 
 bp = Blueprint("web", __name__)
 
@@ -27,6 +30,29 @@ def _spa_available() -> bool:
     return os.path.isfile(os.path.join(_spa_dir(), "index.html"))
 
 
+def _with_auth_hint(resp):
+    """返回文档时补齐登录提示 Cookie。
+
+    ``rusin_auth_hint`` 只在登录响应里写过；老会话（提示 Cookie 上线前登录的）、
+    换过浏览器、Cookie 被单独清掉时，浏览器里有会话却没有提示，SPA 首屏就会把
+    已登录用户当匿名处理——先渲染登录页再跳走。这里在文档响应里顺手补一个：
+    Set-Cookie 先于页面脚本生效，前端首屏读到提示就会等会话接口再决定渲染哪页。
+
+    只补「已登录且缺失」这一种情况，正常登录不产生重复 Set-Cookie。
+    """
+    try:
+        if not getattr(g, "current_user", None):
+            return resp
+        if request.cookies.get(AUTH_HINT_COOKIE):
+            return resp
+        resp.set_cookie(AUTH_HINT_COOKIE, value="1", max_age=session_cookie_max_age(),
+                        httponly=False, samesite="Lax",
+                        secure=config.SECURE_COOKIES, path="/")
+    except Exception:  # 提示 Cookie 只是优化，任何异常都不该影响页面返回
+        pass
+    return resp
+
+
 @bp.route("/")
 def index():
     if not _spa_available():
@@ -34,7 +60,7 @@ def index():
     resp = make_response(send_from_directory(_spa_dir(), "index.html"))
     # index.html 不缓存：发版后浏览器必须拿到新的资源引用
     resp.headers["Cache-Control"] = "no-store, must-revalidate"
-    return resp
+    return _with_auth_hint(resp)
 
 
 @bp.route("/<path:path>")
@@ -52,4 +78,4 @@ def spa_fallback(path: str):
         return make_response("Not Found", 404)
     resp = make_response(send_from_directory(_spa_dir(), "index.html"))
     resp.headers["Cache-Control"] = "no-store, must-revalidate"
-    return resp
+    return _with_auth_hint(resp)

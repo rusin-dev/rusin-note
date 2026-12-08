@@ -59,7 +59,6 @@ upstash 后端所有键统一加 `rusin:` 前缀；memory 后端 get/set 带 dee
 | `config.json` | 运行配置（默认已开 `trust_proxy_headers`/`secure_cookies`，详见下方"配置项"） |
 | `requirements.txt` / `requirements-dev.txt` | Python 依赖 / 测试依赖（pytest） |
 | `pytest.ini` | pytest 配置（`testpaths=tests`、`log_cli=true`） |
-| `NOTICE.txt` | 首页公告横幅内容（取第一个非空行，见 `utils.read_notice_first_line`） |
 | `zbpack.json` | Zeabur 打包配置 |
 | `vercel.json` | Vercel 无服务器构建/路由配置（`@vercel/python` + includeFiles） |
 | `api/index.py` | Vercel Python 入口（`from app import create_app; app = create_app()`） |

@@ -32,8 +32,9 @@ from app.core.feature_flags import (
 )
 from app.core.notes import get_stats, list_user_notes_detailed
 from app.core.storage import storage
-from app.core.utils import format_size
+from app.core.utils import format_note_time, format_size
 from app.apps.api import bp, body, fail, lang, msg, ok
+from app.apps.notifications import service as notices_service
 
 
 def _txt(zh: str, en: str) -> str:
@@ -185,6 +186,96 @@ def admin_overview():
             "pending": len(_PENDING_FEATURES & set(FEATURE_KEYS)),
         },
     })
+
+
+@bp.route("/admin/audit-logs")
+@admin_required
+@limiter.limit(_limit_get)
+def admin_audit_logs():
+    """审计日志（只读）：各用户的写操作记录，按时间倒序分页。
+
+    每条记录含用户名、IP 地址、操作内容与操作时间；``audit.exclude_ips``
+    （默认 127.0.0.1）的记录不出现在列表里。``q`` 同时匹配用户名、操作内容、
+    IP 与请求路径。
+    """
+    query = (request.args.get("q") or "").strip()
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+        per_page = min(100, max(1, int(request.args.get("per_page", 20))))
+    except (TypeError, ValueError):
+        page, per_page = 1, 20
+
+    from app.core import audit
+
+    result = audit.list_logs(query=query, page=page, per_page=per_page)
+    items = []
+    for item in result["items"]:
+        created_at = item.get("created_at") or 0
+        items.append({
+            "id": item.get("id") or "",
+            "user": item.get("user") or "",
+            "ip": item.get("ip") or "",
+            "action": item.get("action") or "",
+            "method": item.get("method") or "",
+            "path": item.get("path") or "",
+            "time": created_at,
+            "time_text": format_note_time(created_at),
+        })
+
+    return ok({
+        "items": items,
+        "total": result["total"],
+        "page": result["page"],
+        "per_page": result["per_page"],
+        "pages": result["pages"],
+        "query": result["query"],
+        "excluded_ips": result["excluded_ips"],
+    })
+
+
+@bp.route("/admin/notices")
+@admin_required
+@limiter.limit(_limit_get)
+def admin_notices_list():
+    """全站公告列表（含已撤回）：发布人/发布时间/状态，按时间倒序。"""
+    return ok({
+        "items": notices_service.list_site_notices(include_withdrawn=True),
+        "total": len(notices_service.list_site_notices(include_withdrawn=True)),
+    })
+
+
+@bp.route("/admin/notices", methods=["POST"])
+@admin_required
+@limiter.limit(_limit_write)
+def admin_notices_publish():
+    """超级管理员发布全站通知：追加新记录，历史通知不会被覆盖。"""
+    payload = body()
+    title = str(payload.get("title", "")).strip()
+    if not title:
+        return fail(_txt("请填写通知标题", "Title is required"), 400, "missing_title")
+    if len(title) > 200:
+        return fail(_txt("通知标题不能超过 200 字", "Title is too long"), 400, "title_too_long")
+    item = notices_service.publish_notice(
+        getattr(g, "current_user", ""),
+        title,
+        str(payload.get("body", "")),
+        str(payload.get("url", "")),
+    )
+    if not item:
+        return fail(_txt("发布失败，请稍后重试", "Failed to publish, please retry"),
+                    500, "publish_failed")
+    return ok({"notice": notices_service.notice_payload(item)}, 201)
+
+
+@bp.route("/admin/notices/<notice_id>/withdraw", methods=["POST"])
+@admin_required
+@limiter.limit(_limit_write)
+def admin_notices_withdraw(notice_id: str):
+    """撤回公告：撤回后对所有用户不可见，未读数同步减少。"""
+    if not notices_service.withdraw_notice(notice_id):
+        return fail(_txt("通知不存在或已撤回", "Notice not found or already withdrawn"),
+                    404, "not_found")
+    return ok({"id": notice_id, "withdrawn": True})
 
 
 @bp.route("/admin/users")
