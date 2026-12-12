@@ -243,6 +243,24 @@ This document lists every `config.json` setting and environment variable, its me
     - `update_interval_hours`: update-check interval, default `6`;
     - `update_stale_days`: minimum age of `last_update` before fetching upstream, default `3`.
 
+## Third-party login (OAuth)
+
+- `oauth`: third-party sign-in. `site_base_url` must be configured first, otherwise provider entry points return 404 (callbacks cannot be derived from the Host header).
+   - `enabled`: master switch, default `false`. While off, no provider is usable regardless of feature flags or credentials.
+   - `auto_register`: create a local account when the third-party identity is not linked yet, default `true`.
+   - `timeout_seconds`: HTTP timeout towards providers, default `10`.
+   - `providers.<github|google|microsoft|wechat|qq|cpoauth>`: credentials per platform (`client_id`/`client_secret`; Microsoft also accepts `tenant`; WeChat/QQ use `app_id`/`app_secret`). Empty credentials hide the button.
+   - `providers.cpoauth` ([cpoauth.com](https://www.cpoauth.com/about)) uses a **fixed** callback `https://<your-domain>/auth/cpoauth/v1/callback`, which must match the redirect URI registered in the cpoauth console byte for byte. Add `redirect_uri` in config only to override the absolute URL; the callback path itself stays the same.
+   - Credentials can come from environment variables, which take precedence over `config.json` (never commit secrets on serverless platforms):
+
+     | Variable | Purpose |
+     |---|---|
+     | `RUSIN_OAUTH_ENABLED` | Master switch (same as `oauth.enabled`) |
+     | `RUSIN_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET` | Provider credentials, `<PROVIDER>` ∈ `GITHUB`/`GOOGLE`/`MICROSOFT`/`WECHAT`/`QQ`/`CPOAUTH`; WeChat/QQ also accept `_APP_ID`/`_APP_SECRET` |
+     | `RUSIN_OAUTH_<PROVIDER>_REDIRECT_URI` | Override the callback URL (must match the provider console) |
+
+   - Linking: an unlinked identity is auto-registered when `auto_register` and `open_register` are enabled (username prefixed with the provider tag such as `cp_xxx`, flagged `oauth_only`). Accounts created with a password can link a provider under Settings → Third-party accounts and then sign in with it. One binding per provider per user; rebinding requires unlinking first, and an account without a password cannot unlink its only credential.
+
 ## OAuth / OIDC provider
 
 - `oauth_server`: exposes Rusin-Note as a restricted OIDC provider. Administrators register reviewed clients at `/admin/oauth-clients`.

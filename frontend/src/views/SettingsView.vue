@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Check, KeyRound, Palette, RotateCcw, Save } from 'lucide-vue-next';
+import { useRoute, useRouter } from 'vue-router';
+import { Check, KeyRound, Link2, Palette, RotateCcw, Save, Trophy } from 'lucide-vue-next';
 
-import { api, type SettingsInfo } from '@/api/client';
+import { api, type OAuthAccountsInfo, type SettingsInfo } from '@/api/client';
+import { oauthMessage, oauthResultMessage } from '@/lib/oauthMessages';
 import { useTheme } from '@/lib/theme';
 import { useSessionStore } from '@/stores/session';
 import { useToast } from '@/composables/useToast';
@@ -12,10 +14,18 @@ const theme = useTheme();
 const session = useSessionStore();
 const toast = useToast();
 
+const route = useRoute();
+const router = useRouter();
+
 const info = ref<SettingsInfo | null>(null);
 const loading = ref(true);
 const savingPrefs = ref(false);
 const savingPassword = ref(false);
+
+// 第三方账号（CP OAuth 等）：providers 可绑定，accounts 为已绑定记录
+const oauth = ref<OAuthAccountsInfo | null>(null);
+const oauthBusy = ref(false);
+const oauthNotice = ref('');
 
 const password = reactive({ current: '', next: '', confirm: '' });
 const passwordError = ref('');
@@ -92,7 +102,59 @@ function swatch(name: UiThemePresetName) {
     return [palette.primaryColor, palette.cardColor, palette.bodyColor];
 }
 
-onMounted(load);
+function oauthAccountOf(provider: string) {
+    return oauth.value?.accounts.find((item) => item.provider === provider);
+}
+
+function oauthIcon(key: string) {
+    return key === 'cpoauth' ? Trophy : Link2;
+}
+
+async function loadOAuth() {
+    try {
+        oauth.value = await api.get<OAuthAccountsInfo>('/auth/oauth/accounts');
+    } catch {
+        // 未开启任何第三方登录时接口可能 404/401：静默跳过，不影响设置页其它区块
+        oauth.value = null;
+    }
+}
+
+async function unlinkOAuth(provider: string) {
+    if (oauthBusy.value) return;
+    oauthBusy.value = true;
+    oauthNotice.value = '';
+    try {
+        await api.post(`/auth/oauth/${encodeURIComponent(provider)}/unlink`);
+        await loadOAuth();
+        toast.success('已解绑第三方账号');
+    } catch (error) {
+        oauthNotice.value = error instanceof Error ? error.message : '解绑失败';
+    } finally {
+        oauthBusy.value = false;
+    }
+}
+
+/** 处理绑定回调带回的 ?oauth=linked / ?oauth_error=...，随后清掉查询串。 */
+function consumeOAuthQuery() {
+    const result = oauthResultMessage(route.query.oauth);
+    const failure = oauthMessage(route.query.oauth_error);
+    if (result) toast.success(result);
+    if (failure) {
+        toast.error(failure);
+        oauthNotice.value = failure;
+    }
+    if (result || failure) {
+        const query = { ...route.query };
+        delete query.oauth;
+        delete query.oauth_error;
+        void router.replace({ path: route.path, query });
+    }
+}
+
+onMounted(async () => {
+    consumeOAuthQuery();
+    await Promise.all([load(), loadOAuth()]);
+});
 </script>
 
 <template>
@@ -230,6 +292,47 @@ onMounted(load);
             </form>
         </section>
 
+        <section v-if="oauth && oauth.providers.length" class="card">
+            <div class="card-head">
+                <div>
+                    <h2 class="card-title"><Link2 :size="15" /> 第三方账号</h2>
+                    <p class="card-subtitle">绑定后可直接用该平台账号登录本账号，无需再输入密码</p>
+                </div>
+            </div>
+
+            <ul class="oauth-rows">
+                <li v-for="provider in oauth.providers" :key="provider.key" class="oauth-row">
+                    <span class="oauth-provider">
+                        <component :is="oauthIcon(provider.key)" :size="15" aria-hidden="true" />
+                        {{ provider.label }}
+                    </span>
+                    <span class="oauth-state">
+                        <template v-if="oauthAccountOf(provider.key)">
+                            已绑定<template v-if="oauthAccountOf(provider.key)?.display">
+                                · {{ oauthAccountOf(provider.key)?.display }}
+                            </template>
+                        </template>
+                        <template v-else>未绑定</template>
+                    </span>
+                    <button
+                        v-if="oauthAccountOf(provider.key)"
+                        type="button"
+                        class="btn btn-sm btn-danger"
+                        :disabled="oauthBusy"
+                        @click="unlinkOAuth(provider.key)"
+                    >
+                        解绑
+                    </button>
+                    <a v-else class="btn btn-sm" :href="provider.link_url">绑定</a>
+                </li>
+            </ul>
+
+            <p v-if="oauthNotice" class="field-error" role="alert">{{ oauthNotice }}</p>
+            <p class="oauth-hint">
+                绑定会跳转到第三方授权页；一个平台只保留一个绑定，换绑请先解绑。
+            </p>
+        </section>
+
         <section v-if="info" class="card">
             <div class="card-head">
                 <h2 class="card-title">配额</h2>
@@ -307,6 +410,53 @@ onMounted(load);
     width: 10px;
     height: 10px;
     border-radius: 3px;
+}
+
+.oauth-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.oauth-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ui-border-color);
+}
+
+.oauth-row:last-child {
+    border-bottom: none;
+}
+
+.oauth-provider {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    font-weight: 550;
+    color: var(--ui-text-color);
+    min-width: 120px;
+}
+
+.oauth-state {
+    flex: 1;
+    font-size: 12.5px;
+    color: var(--ui-muted-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oauth-hint {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ui-muted-text-color);
 }
 
 .password-form {

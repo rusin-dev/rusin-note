@@ -132,6 +132,13 @@ export interface SessionUser {
     has_password: boolean;
 }
 
+/** 可用的第三方登录平台（总开关 ∧ 功能开关 ∧ 凭据已配置） */
+export interface OAuthProvider {
+    key: string;
+    label: string;
+    icon?: string;
+}
+
 export interface SessionInfo {
     authenticated: boolean;
     user: SessionUser | null;
@@ -140,6 +147,7 @@ export interface SessionInfo {
     features: Record<string, boolean>;
     limits: Record<string, number>;
     captcha: boolean;
+    oauth_providers?: OAuthProvider[];
 }
 
 /** 滑动拼图挑战：服务端只下发图片与阻尼曲线，缺口坐标始终是服务端机密。 */
@@ -314,6 +322,12 @@ export interface SettingsInfo {
     simple_mode: boolean;
     has_password: boolean;
     limits: Record<string, number>;
+}
+
+/** 设置页「第三方账号」：可绑定的平台（带跳转地址）+ 已绑定记录 */
+export interface OAuthAccountsInfo {
+    providers: (OAuthProvider & { start_url: string; link_url: string })[];
+    accounts: { provider: string; label: string; icon: string; display: string; linked_at?: number }[];
 }
 
 // ---------------- 管理后台 ----------------

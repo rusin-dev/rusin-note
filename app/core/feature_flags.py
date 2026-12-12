@@ -66,6 +66,7 @@ FEATURES = [
     {"key": "oauth_microsoft", "icon": "fa-windows", "group": "security"},
     {"key": "oauth_wechat", "icon": "fa-comment-dots", "group": "security"},
     {"key": "oauth_qq", "icon": "fa-comment", "group": "security"},
+    {"key": "oauth_cpoauth", "icon": "fa-trophy", "group": "security"},  # CP OAuth（cpoauth.com）
     {"key": "oauth_server", "icon": "fa-id-card", "group": "security"},  # OIDC Provider
     # 双因素 / 联系方式验证
     {"key": "login_captcha", "icon": "fa-shield-halved", "group": "security"},   # 登录图形验证码（SVG，纯标准库）

@@ -1,4 +1,5 @@
 """配置加载与全局常量"""
+import copy
 import os
 import json
 import re
@@ -197,6 +198,7 @@ DEFAULT_CONFIG = {
             "microsoft": {"client_id": "", "client_secret": "", "tenant": "common"},
             "wechat": {"app_id": "", "app_secret": ""},
             "qq": {"app_id": "", "app_secret": ""},
+            "cpoauth": {"client_id": "", "client_secret": ""},
         },
     },
     "gitee_sync": {                           # Gitee 仓库双向同步（OAuth 应用凭据）
@@ -278,6 +280,7 @@ DEFAULT_CONFIG = {
         "oauth_microsoft": False,
         "oauth_wechat": False,
         "oauth_qq": False,
+        "oauth_cpoauth": True,               # CP OAuth（需配置凭据与 oauth.enabled）
         "gitee_sync": False,
         "oauth_server": False,
         "login_captcha": True,
@@ -775,8 +778,75 @@ DOWNLOADS_MANIFEST_CACHE_SECONDS = _positive_int(
 # ---------- 第三方登录（OAuth） ----------
 # 端点硬编码在 oauth/service.py，这里只放凭据与开关；凭据留空即未配置
 OAUTH_CFG = config.get("oauth", DEFAULT_CONFIG["oauth"])
+if not isinstance(OAUTH_CFG, dict):
+    OAUTH_CFG = dict(DEFAULT_CONFIG["oauth"])
+# 深拷贝：下面会按环境变量注入凭据，不能污染 config 单例
+OAUTH_CFG = copy.deepcopy(OAUTH_CFG)
+
+# 环境变量注入的 Provider 凭据键名（对应 config.json 中的字段名）
+_OAUTH_ENV_CREDS = {
+    "github": ("client_id", "client_secret"),
+    "google": ("client_id", "client_secret"),
+    "microsoft": ("client_id", "client_secret"),
+    "wechat": ("app_id", "app_secret"),
+    "qq": ("app_id", "app_secret"),
+    "cpoauth": ("client_id", "client_secret"),
+}
+
+
+def _env_text(name: str) -> str:
+    """读取环境变量并去掉首尾空白（未设置返回空串）。"""
+    return str(os.environ.get(name, "") or "").strip()
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    raw = _env_text(name).lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
+def _apply_oauth_env(cfg: dict) -> None:
+    """把 ``RUSIN_OAUTH_*`` 环境变量合并进 OAuth 配置。
+
+    无服务器平台（Vercel 等）不适合把密钥写进仓库里的 config.json，因此凭据
+    支持用环境变量下发；环境变量优先于 config.json（与 ``RUSIN_SITE_URL``
+    等既有约定一致）。
+
+    - ``RUSIN_OAUTH_<PROVIDER>_CLIENT_ID`` / ``_CLIENT_SECRET``：OAuth 凭据，
+      微信/QQ 也可用 ``_APP_ID`` / ``_APP_SECRET``；
+    - ``RUSIN_OAUTH_<PROVIDER>_REDIRECT_URI``：覆盖回调地址，必须与 Provider
+      后台登记的地址逐字节一致（默认由 ``site_base_url`` + 回调路径拼出）；
+    - ``RUSIN_OAUTH_ENABLED``：总开关，优先于 config.json 的 ``oauth.enabled``。
+    """
+    providers = cfg.get("providers")
+    if not isinstance(providers, dict):
+        providers = {}
+        cfg["providers"] = providers
+    for provider, (id_key, secret_key) in _OAUTH_ENV_CREDS.items():
+        prefix = f"RUSIN_OAUTH_{provider.upper()}"
+        entry = providers.get(provider)
+        if not isinstance(entry, dict):
+            entry = {}
+        # 微信/QQ 在各自平台后台叫 app_id/app_secret，两种拼写都接受
+        eid = _env_text(f"{prefix}_CLIENT_ID") or _env_text(f"{prefix}_APP_ID")
+        esec = _env_text(f"{prefix}_CLIENT_SECRET") or _env_text(f"{prefix}_APP_SECRET")
+        redirect = _env_text(f"{prefix}_REDIRECT_URI")
+        if eid:
+            entry[id_key] = eid
+        if esec:
+            entry[secret_key] = esec
+        if redirect:
+            entry["redirect_uri"] = redirect
+        if entry:
+            providers[provider] = entry
+
+
+_apply_oauth_env(OAUTH_CFG)
 # 总开关：须与功能开关、凭据三者同时满足才可用
-OAUTH_ENABLED = bool(OAUTH_CFG.get("enabled", False))
+OAUTH_ENABLED = _env_flag("RUSIN_OAUTH_ENABLED", bool(OAUTH_CFG.get("enabled", False)))
 OAUTH_AUTO_REGISTER = bool(OAUTH_CFG.get("auto_register", True))
 try:
     OAUTH_TIMEOUT_SECONDS = max(1, int(OAUTH_CFG.get("timeout_seconds", 10)))

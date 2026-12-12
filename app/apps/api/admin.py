@@ -51,12 +51,7 @@ _PENDING_FEATURES = frozenset({
     "avatar",               # 头像（session 已带 URL，前端尚未展示）
     "orgs",                 # 组织/团队协作
     "gitee_sync",           # Gitee 仓库同步
-    "oauth_github",
-    "oauth_google",
-    "oauth_microsoft",
-    "oauth_wechat",
-    "oauth_qq",
-    "oauth_server",         # OIDC Provider
+    "oauth_server",         # OIDC Provider（客户端审核页仍只在旧版 UI）
     "two_factor_auth",
     "email_verify",
     "phone_verify",

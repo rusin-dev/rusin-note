@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { LogIn } from 'lucide-vue-next';
 
 import { ApiError } from '@/api/client';
 import AuthShell from '@/components/AuthShell.vue';
 import CaptchaBox from '@/components/CaptchaBox.vue';
+import OAuthButtons from '@/components/OAuthButtons.vue';
+import { oauthMessage } from '@/lib/oauthMessages';
 import { useSessionStore } from '@/stores/session';
 
 const session = useSessionStore();
@@ -15,8 +17,15 @@ const route = useRoute();
 const username = ref('');
 const password = ref('');
 const captchaRef = ref<InstanceType<typeof CaptchaBox> | null>(null);
-const error = ref('');
+// 第三方登录失败时服务端以 ?oauth_error=<key> 回跳，直接展示对应文案
+const error = ref(oauthMessage(route.query.oauth_error));
 const loading = ref(false);
+
+/** 登录成功后的回跳路径：只接受站内绝对路径（`//evil.com` 会被当外链）。 */
+const nextPath = computed(() => {
+    const next = typeof route.query.next === 'string' ? route.query.next : '';
+    return next.startsWith('/') && !next.startsWith('//') ? next : '';
+});
 
 async function submit() {
     if (loading.value) return;
@@ -33,9 +42,14 @@ async function submit() {
     try {
         const captcha = session.captchaRequired ? captchaRef.value?.payload() : undefined;
         await session.login(username.value.trim(), password.value, captcha);
-        // 只接受站内绝对路径：`//evil.com` 会被浏览器当成协议相对外链
-        const next = typeof route.query.next === 'string' ? route.query.next : '';
-        router.replace(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+        // 服务端路由（如 /oauth/... 的第三方绑定入口）没有对应前端路由，
+        // 必须整页跳转，否则 SPA 会落到 NotFound
+        const target = nextPath.value || '/';
+        if (/^\/(oauth|api)\//.test(target)) {
+            window.location.assign(target);
+            return;
+        }
+        router.replace(target);
     } catch (err) {
         error.value = err instanceof Error ? err.message : '登录失败';
         // 验证码一次性：无论过期还是填错，都换一张再让用户重试
@@ -84,6 +98,8 @@ async function submit() {
                 {{ loading ? '登录中…' : '登录' }}
             </button>
         </form>
+
+        <OAuthButtons :next="nextPath" />
 
         <footer class="form-foot">
             还没有账号？

@@ -108,6 +108,7 @@ from app.apps.api import admin as _admin  # noqa: E402,F401
 from app.apps.api import auth as _auth  # noqa: E402,F401
 from app.apps.api import files as _files  # noqa: E402,F401
 from app.apps.api import notes as _notes  # noqa: E402,F401
+from app.apps.api import oauth as _oauth  # noqa: E402,F401
 from app.apps.api import public_notes as _public_notes  # noqa: E402,F401
 from app.apps.api import settings as _settings  # noqa: E402,F401
 from app.apps.api import shares as _shares  # noqa: E402,F401

@@ -247,7 +247,17 @@
    - `enabled`：总开关，**默认 `false`（关闭全部 OAuth）**。即使功能开关被打开、凭据已配置，此开关为 `false` 时所有第三方登录仍不可用；适合在配置层硬关闭，不受运行时功能开关影响；
    - `auto_register`：第三方账号未绑定时是否自动创建站内用户，默认 `true`（关闭后需先登录再在设置中绑定）；
    - `timeout_seconds`：向各 Provider 发起 HTTP 请求的超时（秒），默认 `10`；
-   - `providers.<github|google|microsoft|wechat|qq>`：各平台凭据，分别填 `client_id`/`client_secret`（Microsoft 另可填 `tenant`，微信/QQ 为 `app_id`/`app_secret`）；留空即视为未配置，登录页不展示对应按钮。
+   - `providers.<github|google|microsoft|wechat|qq|cpoauth>`：各平台凭据，分别填 `client_id`/`client_secret`（Microsoft 另可填 `tenant`，微信/QQ 为 `app_id`/`app_secret`）；留空即视为未配置，登录页不展示对应按钮。
+   - `providers.cpoauth`（[cpoauth.com](https://www.cpoauth.com/about)）回调地址**固定**为 `https://<站点域名>/auth/cpoauth/v1/callback`，必须与 cpoauth 控制台登记的地址逐字节一致；可在配置里加 `redirect_uri` 显式覆盖（回调路径本身仍是上面那个）。
+   - 凭据可用环境变量下发，**优先于** `config.json`（无服务器部署不要把密钥写进仓库）：
+
+     | 变量 | 说明 |
+     |---|---|
+     | `RUSIN_OAUTH_ENABLED` | OAuth 总开关（等价于 `oauth.enabled`） |
+     | `RUSIN_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET` | 各平台凭据，`<PROVIDER>` 取 `GITHUB`/`GOOGLE`/`MICROSOFT`/`WECHAT`/`QQ`/`CPOAUTH`；微信/QQ 也可用 `_APP_ID`/`_APP_SECRET` |
+     | `RUSIN_OAUTH_<PROVIDER>_REDIRECT_URI` | 覆盖回调地址（须与平台后台登记一致） |
+
+   - 绑定与登录：未绑定且开启 `auto_register`、`open_register` 时自动建号（用户名带平台前缀，如 `cp_xxx`，标记 `oauth_only` 无密码）；已用密码注册的账号在「设置 → 第三方账号」绑定后即可用第三方登录同一账号。一个平台只保留一条绑定，换绑须先解绑；无密码账号不允许解绑唯一凭据（避免自我锁死）。
 
 ## OAuth / OIDC 授权服务
 
@@ -280,7 +290,7 @@
 ## 功能开关
 
 - `features` / `admin_users` 功能开关（#90）。
-   - `features`：各功能的**默认开关**。当前 `config.json` 显式配置了 `world_notes`（公开笔记与短链）、`public_notes`（私有笔记一键公开、匿名可读）、`benben`（犇犇动态）、`share_links`（分享链接）、`open_register`（开放注册）、`note_tags`（笔记标签）、`note_folders`（笔记文件夹）、`note_pins`（笔记置顶）、`heading_anchors`（Markdown 标题锚点）、`markdown_alerts`（Markdown 提示卡片）、`note_images`（笔记图床）、`note_attachments`（笔记附件）、`comments`（评论系统）、`wiki`（内置文档站）、`downloads`（桌面客户端下载页）以及 `oauth_github`/`oauth_google`/`oauth_microsoft`/`oauth_wechat`/`oauth_qq`/`gitee_sync`/`oauth_server`/`two_factor_auth`/`email_verify`/`phone_verify`/`login_captcha` 共 27 项（其中 OAuth/验证类与 `wiki` 默认 `false`）。`gitee_sync` 还需在 `gitee_sync` 配置段填写 OAuth 应用凭据。
+   - `features`：各功能的**默认开关**。当前 `config.json` 显式配置了 `world_notes`（公开笔记与短链）、`public_notes`（私有笔记一键公开、匿名可读）、`benben`（犇犇动态）、`share_links`（分享链接）、`open_register`（开放注册）、`note_tags`（笔记标签）、`note_folders`（笔记文件夹）、`note_pins`（笔记置顶）、`heading_anchors`（Markdown 标题锚点）、`markdown_alerts`（Markdown 提示卡片）、`note_images`（笔记图床）、`note_attachments`（笔记附件）、`comments`（评论系统）、`wiki`（内置文档站）、`downloads`（桌面客户端下载页）以及 `oauth_github`/`oauth_google`/`oauth_microsoft`/`oauth_wechat`/`oauth_qq`/`oauth_cpoauth`/`gitee_sync`/`oauth_server`/`two_factor_auth`/`email_verify`/`phone_verify`/`login_captcha` 共 28 项（其中 OAuth/验证类与 `wiki` 默认 `false`）。`gitee_sync` 还需在 `gitee_sync` 配置段填写 OAuth 应用凭据。
 
      **优先级**：`note_refs`、`latex_render`、`code_highlight`、`avatar`、`note_images`、`note_attachments`、`comments` 这 7 个「历史功能」的默认值**始终取自各自配置段**（如 `images.enabled`、`attachments.enabled`、`comments.enabled`），本段中的同名项不生效；其余功能未在本段配置时默认启用（含 `orgs`）。第三方登录平台的展示还需 `oauth.enabled` 为 `true` 且在 `oauth.providers` 中填好凭据。
    - `admin_users`：功能开关管理员用户名列表；也可用环境变量 `RUSIN_ADMIN` 指定（多个用户名逗号分隔，两者取并集）。

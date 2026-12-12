@@ -245,6 +245,10 @@
       "qq": {
         "app_id": "",
         "app_secret": ""
+      },
+      "cpoauth": {
+        "client_id": "",
+        "client_secret": ""
       }
     }
   },
@@ -332,6 +336,7 @@
     "oauth_microsoft": false,
     "oauth_wechat": false,
     "oauth_qq": false,
+    "oauth_cpoauth": true,
     "gitee_sync": false,
     "oauth_server": false,
     "two_factor_auth": false,

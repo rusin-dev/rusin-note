@@ -6,6 +6,7 @@ import { UserPlus } from 'lucide-vue-next';
 import { ApiError } from '@/api/client';
 import AuthShell from '@/components/AuthShell.vue';
 import CaptchaBox from '@/components/CaptchaBox.vue';
+import OAuthButtons from '@/components/OAuthButtons.vue';
 import { useSessionStore } from '@/stores/session';
 
 const session = useSessionStore();
@@ -103,6 +104,9 @@ async function submit() {
                 {{ loading ? '注册中…' : '创建账号' }}
             </button>
         </form>
+
+        <!-- 开放注册关闭时第三方入口也隐藏，避免走到「未绑定且无法自动注册」 -->
+        <OAuthButtons v-if="registrationOpen" />
 
         <footer class="form-foot">
             已有账号？

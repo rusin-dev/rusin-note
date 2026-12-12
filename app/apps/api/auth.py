@@ -62,6 +62,7 @@ def _limit_write() -> str:
 def auth_session():
     """一次拿齐：当前用户、CSRF 令牌、站点信息与启用中的功能开关。"""
     username = getattr(g, "current_user", None)
+    from app.apps.oauth import service as oauth_service
     return ok({
         "authenticated": bool(username),
         "user": _user_payload(username) if username else None,
@@ -75,6 +76,8 @@ def auth_session():
             "benben_max_length": config.BENBEN_MAX_LENGTH,
         },
         "captcha": feature_enabled("login_captcha"),
+        # 第三方登录入口：可用 = 总开关 ∧ 功能开关 ∧ 凭据已配置
+        "oauth_providers": oauth_service.available_providers(),
     })
 
 

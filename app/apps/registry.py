@@ -56,6 +56,9 @@ def _register_legacy_html(app: Flask) -> None:
     app.register_blueprint(org_bp)
     app.register_blueprint(todos_bp)
     # 验证 / 认证：第三方登录、双因素、邮箱手机验证（各自独立 App）
+    # 授权发起与回调在 flow.py（两种 UI 共用），绑定管理页只在旧版注册
+    from app.apps.oauth.flow import bp as oauth_flow_bp
+    app.register_blueprint(oauth_flow_bp)
     app.register_blueprint(oauth_bp)
     app.register_blueprint(twofa_bp)
     app.register_blueprint(email_bp)
@@ -88,9 +91,14 @@ def register_blueprints(app: Flask) -> None:
         _register_legacy_html(app)
         return
 
-    # 3) 内置静态资源：/favicon.ico、/image/<name>
+    # 3) 第三方登录授权发起与回调：浏览器整页跳转，SPA 无法接管，必须在
+    #    SPA catch-all 之前注册（含 CP OAuth 的 /auth/cpoauth/v1/callback）。
+    #    旧版 UI 下由 _register_legacy_html 一并注册，避免重复注册同名蓝图。
+    from app.apps.oauth.flow import bp as oauth_flow_bp
+    app.register_blueprint(oauth_flow_bp)
+    # 4) 内置静态资源：/favicon.ico、/image/<name>
     from app.apps.static.views import bp as static_bp
     app.register_blueprint(static_bp)
-    # 4) SPA：/ 与任意前端路由（history 模式回退到 index.html），必须最后
+    # 5) SPA：/ 与任意前端路由（history 模式回退到 index.html），必须最后
     from app.apps.web.views import bp as web_bp
     app.register_blueprint(web_bp)

@@ -1,7 +1,7 @@
 /** 会话仓库：用户、CSRF、站点信息与功能开关。 */
 import { defineStore } from 'pinia';
 
-import { api, setCsrfToken, type SessionInfo, type SessionUser } from '@/api/client';
+import { api, setCsrfToken, type OAuthProvider, type SessionInfo, type SessionUser } from '@/api/client';
 
 /** 并发的 bootstrap 共用同一个 Promise，避免首屏被多个守卫重复请求拖慢。 */
 let bootstrapPromise: Promise<void> | null = null;
@@ -14,6 +14,8 @@ interface SessionState {
     features: Record<string, boolean>;
     limits: Record<string, number>;
     captchaRequired: boolean;
+    /** 可用的第三方登录平台（登录页/注册页渲染入口） */
+    oauthProviders: OAuthProvider[];
     lastError: string;
 }
 
@@ -26,6 +28,7 @@ export const useSessionStore = defineStore('session', {
         features: {},
         limits: {},
         captchaRequired: false,
+        oauthProviders: [],
         lastError: ''
     }),
     getters: {
@@ -42,6 +45,7 @@ export const useSessionStore = defineStore('session', {
             this.features = info.features || {};
             this.limits = info.limits || {};
             this.captchaRequired = Boolean(info.captcha);
+            this.oauthProviders = info.oauth_providers || [];
             setCsrfToken(info.csrf);
             document.title = info.site?.name || '如形の笔记';
         },
