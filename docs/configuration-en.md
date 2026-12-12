@@ -284,7 +284,7 @@ This document lists every `config.json` setting and environment variable, its me
 ## Feature flags
 
 - `features` / `admin_users` feature flags (#90).
-   - `features`: **default** states. The current `config.json` explicitly lists `world_notes`, `benben`, `share_links`, `open_register`, `note_tags`, `note_folders`, `note_pins`, `heading_anchors`, `markdown_alerts`, `note_images`, `note_attachments`, and `comments` (12 entries).
+   - `features`: **default** states. The current `config.json` explicitly lists `world_notes`, `benben`, `share_links`, `open_register` (master switch), `register_password` (password sign-up), `note_tags`, `note_folders`, `note_pins`, `heading_anchors`, `markdown_alerts`, `note_images`, `note_attachments`, and `comments` (12 entries). Two registration gates: `open_register` stops all account creation when off, while `register_password` only disables password sign-up — the register page and `POST /api/v1/auth/register` then return 403, existing accounts can still sign in with a password, and only third-party authorization (CP OAuth) can create accounts.
 
      **Precedence**: the 7 "legacy" features — `note_refs`, `latex_render`, `code_highlight`, `avatar`, `note_images`, `note_attachments`, `comments` — always take their defaults from their own dedicated sections (e.g. `images.enabled`, `attachments.enabled`, `comments.enabled`); same-named keys in this section have no effect for them. Every other feature (including `orgs`) defaults to enabled when omitted here.
    - `admin_users`: usernames allowed to manage feature flags; can also be set via the `RUSIN_ADMIN` environment variable (comma-separated; the two are merged).

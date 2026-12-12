@@ -290,7 +290,8 @@
 ## 功能开关
 
 - `features` / `admin_users` 功能开关（#90）。
-   - `features`：各功能的**默认开关**。当前 `config.json` 显式配置了 `world_notes`（公开笔记与短链）、`public_notes`（私有笔记一键公开、匿名可读）、`benben`（犇犇动态）、`share_links`（分享链接）、`open_register`（开放注册）、`note_tags`（笔记标签）、`note_folders`（笔记文件夹）、`note_pins`（笔记置顶）、`heading_anchors`（Markdown 标题锚点）、`markdown_alerts`（Markdown 提示卡片）、`note_images`（笔记图床）、`note_attachments`（笔记附件）、`comments`（评论系统）、`wiki`（内置文档站）、`downloads`（桌面客户端下载页）以及 `oauth_github`/`oauth_google`/`oauth_microsoft`/`oauth_wechat`/`oauth_qq`/`oauth_cpoauth`/`gitee_sync`/`oauth_server`/`two_factor_auth`/`email_verify`/`phone_verify`/`login_captcha` 共 28 项（其中 OAuth/验证类与 `wiki` 默认 `false`）。`gitee_sync` 还需在 `gitee_sync` 配置段填写 OAuth 应用凭据。
+   - `features`：各功能的**默认开关**。当前 `config.json` 显式配置了 `world_notes`（公开笔记与短链）、`public_notes`（私有笔记一键公开、匿名可读）、`benben`（犇犇动态）、`share_links`（分享链接）、`open_register`（开放注册，总闸）、`register_password`（普通注册/密码注册）、`note_tags`（笔记标签）、`note_folders`（笔记文件夹）、`note_pins`（笔记置顶）、`heading_anchors`（Markdown 标题锚点）、`markdown_alerts`（Markdown 提示卡片）、`note_images`（笔记图床）、`note_attachments`（笔记附件）、`comments`（评论系统）、`wiki`（内置文档站）、`downloads`（桌面客户端下载页）以及 `oauth_github`/`oauth_google`/`oauth_microsoft`/`oauth_wechat`/`oauth_qq`/`oauth_cpoauth`/`gitee_sync`/`oauth_server`/`two_factor_auth`/`email_verify`/`phone_verify`/`login_captcha` 共 29 项（其中 OAuth/验证类与 `wiki` 默认 `false`）。`gitee_sync` 还需在 `gitee_sync` 配置段填写 OAuth 应用凭据。
+   - **两级注册闸门**：`open_register` 是总闸（关掉后任何方式都无法建号）；`register_password` 只关「普通注册（密码）」，关掉后密码注册页与 `POST /api/v1/auth/register` 均拒绝（403），已有账号仍可用密码登录，新账号只能通过第三方授权（CP OAuth）创建。管理页对这两个开关都附有说明文案。
 
      **优先级**：`note_refs`、`latex_render`、`code_highlight`、`avatar`、`note_images`、`note_attachments`、`comments` 这 7 个「历史功能」的默认值**始终取自各自配置段**（如 `images.enabled`、`attachments.enabled`、`comments.enabled`），本段中的同名项不生效；其余功能未在本段配置时默认启用（含 `orgs`）。第三方登录平台的展示还需 `oauth.enabled` 为 `true` 且在 `oauth.providers` 中填好凭据。
    - `admin_users`：功能开关管理员用户名列表；也可用环境变量 `RUSIN_ADMIN` 指定（多个用户名逗号分隔，两者取并集）。

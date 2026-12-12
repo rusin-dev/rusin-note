@@ -435,6 +435,7 @@ onMounted(initialLoad);
                                 <span v-if="!feature.implemented" class="ff-badge" title="v2.0 尚未提供该功能的页面入口">
                                     本版本未接入
                                 </span>
+                                <span v-if="feature.hint" class="ff-hint">{{ feature.hint }}</span>
                             </span>
                             <button
                                 type="button"
@@ -786,6 +787,7 @@ onMounted(initialLoad);
     flex: 1 1 auto;
     font-size: 13px;
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     min-width: 0;
@@ -794,6 +796,15 @@ onMounted(initialLoad);
 .ff-row.is-pending .ff-icon,
 .ff-row.is-pending .ff-name {
     opacity: 0.62;
+}
+
+.ff-hint {
+    flex: 0 0 100%;
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--ui-muted-text-color);
 }
 
 .ff-badge {

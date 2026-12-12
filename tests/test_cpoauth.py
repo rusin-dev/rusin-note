@@ -24,7 +24,9 @@ from app.apps.oauth import service
 from app.core import config
 from app.core.feature_flags import FEATURE_KEYS, set_flags
 from app.core.store import get_user
-from support import DEFAULT_PASSWORD, expect, logout, register_and_login
+from support import (
+    DEFAULT_PASSWORD, csrf_from, expect, login, logout, register_and_login,
+)
 
 logger = logging.getLogger("rusin.tests.cpoauth")
 
@@ -52,6 +54,13 @@ def _configure(monkeypatch):
 def _stub_provider(monkeypatch, profile=None):
     monkeypatch.setattr(service, "exchange_code", lambda *a, **k: {"access_token": "at"})
     monkeypatch.setattr(service, "fetch_profile", lambda *a, **k: dict(profile or PROFILE))
+
+
+def _set_register_password(enabled: bool) -> None:
+    """切「普通注册」开关（其余功能保持全开，避免相互干扰）。"""
+    stat = {key: True for key in FEATURE_KEYS}
+    stat["register_password"] = enabled
+    set_flags(stat)
 
 
 def _state_of(response) -> str:
@@ -191,14 +200,59 @@ class TestCPOAuth:
         expect(resp.status_code == 302, "非 ASCII state 被安全拒绝而非 500")
         expect("err_oauth_state" in resp.headers["Location"], "返回 state 校验失败")
 
-    def test_non_ascii_state_is_rejected(self, ctx, monkeypatch):
-        logger.info("=== [G2] 非 ASCII state 不触发 500 ===")
+    def test_password_register_closed_keeps_oauth(self, ctx, monkeypatch):
+        logger.info("=== [I] 关闭普通注册后：密码注册被拒、CP OAuth 仍可建号 ===")
         _configure(monkeypatch)
-        _stub_provider(monkeypatch)
-        ctx.anon.get("/oauth/cpoauth")
-        resp = ctx.anon.get("/auth/cpoauth/v1/callback?code=abc&state=%E6%B5%8B%E8%AF%95")
-        expect(resp.status_code == 302, "非 ASCII state 被安全拒绝而非 500")
-        expect("err_oauth_state" in resp.headers["Location"], "返回 state 校验失败")
+        _stub_provider(monkeypatch, {**PROFILE, "uid": "cp-closed-uid"})
+        _set_register_password(False)
+
+        # 旧版注册页：表单不再渲染，只留提示
+        page = ctx.anon.get("/register")
+        html = page.get_data(as_text=True)
+        expect(page.status_code == 200, "注册页仍可访问（给出说明）")
+        expect("关闭普通注册" in html, "页面提示普通注册已关闭")
+        expect('name="username"' not in html, "密码注册表单已隐藏")
+
+        # 旧版 POST 直接拒绝（CSRF 取自登录页，注册页此时不含令牌）
+        csrf = csrf_from(ctx.anon, "/login")
+        resp = ctx.anon.post("/register", data={
+            "username": "cp_blocked", "password": DEFAULT_PASSWORD,
+            "confirm": DEFAULT_PASSWORD, "agree_terms": "1", "csrf_token": csrf})
+        expect(resp.status_code == 403, "旧版密码注册被拒（403）")
+        expect(get_user("cp_blocked") is None, "未创建账号")
+
+        # JSON 接口同样拒绝
+        session = ctx.anon.get("/api/v1/auth/session").get_json()["data"]
+        expect(session["features"].get("register_password") is False, "会话下发开关状态")
+        resp = ctx.anon.post("/api/v1/auth/register", json={
+            "username": "cp_blocked2", "password": DEFAULT_PASSWORD,
+            "confirm": DEFAULT_PASSWORD, "agree_terms": True},
+            headers={"X-CSRFToken": session["csrf"]})
+        expect(resp.status_code == 403, "API 密码注册被拒（403）")
+        expect(resp.get_json().get("code") == "register_disabled", "错误码为 register_disabled")
+        expect(get_user("cp_blocked2") is None, "API 未创建账号")
+
+        # CP OAuth 授权仍能自动建号并登录
+        state = _state_of(ctx.anon.get("/oauth/cpoauth"))
+        callback = ctx.anon.get(f"/auth/cpoauth/v1/callback?code=abc&state={state}")
+        expect(callback.status_code == 302, "CP OAuth 回调 -> 302")
+        account = service.get_account("cpoauth", "cp-closed-uid")
+        expect(account is not None, "第三方注册未被关闭普通注册影响")
+        who = ctx.anon.get("/api/v1/auth/session").get_json()["data"]
+        expect(who["authenticated"] is True and who["user"]["name"] == account["username"],
+               "第三方注册后直接登录")
+
+    def test_password_login_still_works_when_register_closed(self, ctx, monkeypatch):
+        logger.info("=== [J] 关闭普通注册不影响已有账号密码登录 ===")
+        _configure(monkeypatch)
+        register_and_login(ctx.client, "cp_keep_pw")
+        logout(ctx.client)
+        _set_register_password(False)
+
+        resp = login(ctx.client, "cp_keep_pw")
+        expect(resp.status_code in (200, 302), "老账号仍可用密码登录")
+        page = ctx.client.get("/user/cp_keep_pw/settings")
+        expect(page.status_code == 200, "登录态可用")
 
     def test_env_only_config_end_to_end(self, ctx, monkeypatch):
         logger.info("=== [H] 仅用环境变量完成一次完整登录 ===")

@@ -13,6 +13,8 @@
         <div class="auth-form">
             <h1>{{ t('register_title') }}</h1>
             {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            {# 管理员关闭「普通注册」后不再渲染密码表单，只保留提示与登录入口 #}
+            {% if password_register_open is not defined or password_register_open %}
             <form method="POST" action="/register">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
@@ -34,6 +36,7 @@
                 </div>
                 <button type="submit">{{ t('reg_submit') }}</button>
             </form>
+            {% endif %}
             <p style="margin-top:12px;"><a href="/login">{{ t('reg_have_account') }}</a></p>
         </div>
     </div>

@@ -339,6 +339,8 @@ export interface AdminFeature {
     enabled: boolean;
     /** v2.0 是否已接入页面入口；false = 开关可切换但本版本无对应界面 */
     implemented: boolean;
+    /** 补充说明（易被误读的开关才有，空串表示无） */
+    hint?: string;
 }
 
 export interface AdminFeatureGroup {

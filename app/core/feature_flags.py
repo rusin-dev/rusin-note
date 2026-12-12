@@ -56,7 +56,8 @@ FEATURES = [
     {"key": "benben", "icon": "fa-sticky-note", "group": "media"},        # 犇犇动态
     {"key": "comments", "icon": "fa-comments", "group": "media"},         # 评论系统（笔记/分享页面评论功能）
     {"key": "wiki", "icon": "fa-book", "group": "media"},                 # 内置 Web wiki（/docs 全站公开文档站，仅管理员编辑）
-    {"key": "open_register", "icon": "fa-user-plus", "group": "account"}, # 开放注册
+    {"key": "open_register", "icon": "fa-user-plus", "group": "account"}, # 开放注册（总闸）
+    {"key": "register_password", "icon": "fa-key", "group": "account"},   # 普通注册（密码）；关闭后仅第三方授权可建号
     {"key": "avatar", "icon": "fa-user", "group": "account"},
     {"key": "orgs", "icon": "fa-users", "group": "account"},              # 组织/团队协作
     {"key": "gitee_sync", "icon": "fa-cloud-arrow-up", "group": "account"},  # Gitee 仓库双向同步

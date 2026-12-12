@@ -58,6 +58,29 @@ _PENDING_FEATURES = frozenset({
 })
 
 
+# 少数开关单看名称容易误判，补一句说明（前端在开关行内以浅色小字展示）
+_FEATURE_HINTS = {
+    "register_password": (
+        "关闭后密码注册入口停用，仅第三方登录（CP OAuth）可创建账号；"
+        "「开放注册」是总闸，关掉后第三方注册也会一并停止",
+        "When off, password sign-up is disabled and only third-party login (CP OAuth) "
+        "can create accounts. Open Registration is the master switch and also stops "
+        "third-party sign-up.",
+    ),
+    "open_register": (
+        "总闸：关闭后任何人都无法新建账号（含第三方登录）",
+        "Master switch: when off, nobody can create accounts, third-party login included.",
+    ),
+}
+
+
+def _hint_of(key: str) -> str:
+    zh_en = _FEATURE_HINTS.get(key)
+    if not zh_en:
+        return ""
+    return zh_en[1] if lang() == "en" else zh_en[0]
+
+
 def _limit_get() -> str:
     return f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second"
 
@@ -93,6 +116,7 @@ def _features_payload() -> dict:
                 "icon": item["icon"],
                 "enabled": enabled,
                 "implemented": key not in _PENDING_FEATURES,
+                "hint": _hint_of(key),
             })
             if enabled:
                 enabled_total += 1

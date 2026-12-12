@@ -45,6 +45,7 @@ def _user_payload(username: str) -> dict:
 _SESSION_FEATURES = (
     "share_links", "public_notes", "note_tags", "note_folders", "note_pins", "note_refs",
     "note_images", "note_attachments", "benben", "comments", "open_register",
+    "register_password",
     "markdown_alerts", "heading_anchors", "latex_render", "code_highlight",
 )
 
@@ -173,6 +174,9 @@ def auth_login():
 def auth_register():
     if not feature_enabled("open_register"):
         return fail(msg("err_feature_disabled"), 403, "feature_disabled")
+    # 普通（密码）注册可被管理员单独关闭：关闭后只允许第三方授权（CP OAuth）建号
+    if not feature_enabled("register_password"):
+        return fail(msg("err_register_password_disabled"), 403, "register_disabled")
 
     payload = body()
     if payload.get("agree_terms") not in (True, 1, "1", "true"):

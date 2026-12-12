@@ -20,7 +20,10 @@ const captchaRef = ref<InstanceType<typeof CaptchaBox> | null>(null);
 const error = ref('');
 const loading = ref(false);
 
+// 两级开关：open_register 是总闸（关掉后连第三方注册一起停），
+// register_password 只关「密码注册」，关掉后仅第三方授权（CP OAuth）可建号
 const registrationOpen = computed(() => session.feature('open_register'));
+const passwordOpen = computed(() => registrationOpen.value && session.feature('register_password'));
 
 async function submit() {
     if (loading.value) return;
@@ -67,11 +70,18 @@ async function submit() {
     <AuthShell>
         <header class="form-head">
             <h1 class="form-title">注册</h1>
-            <p class="form-sub">创建一个账号，开始使用云端剪贴板</p>
+            <p class="form-sub">
+                {{ passwordOpen ? '创建一个账号，开始使用云端剪贴板' : '本站仅支持第三方账号注册' }}
+            </p>
         </header>
 
         <div v-if="!registrationOpen" class="panel-muted">
             <p class="small">本站当前未开放注册。请联系管理员开通账号。</p>
+            <RouterLink class="btn btn-sm" to="/login" style="margin-top: 10px">返回登录</RouterLink>
+        </div>
+
+        <div v-else-if="!passwordOpen" class="panel-muted">
+            <p class="small">本站已关闭普通注册，请使用 CP OAuth 等第三方账号直接注册或登录。</p>
             <RouterLink class="btn btn-sm" to="/login" style="margin-top: 10px">返回登录</RouterLink>
         </div>
 
@@ -105,7 +115,7 @@ async function submit() {
             </button>
         </form>
 
-        <!-- 开放注册关闭时第三方入口也隐藏，避免走到「未绑定且无法自动注册」 -->
+        <!-- 只要站点开放注册就保留第三方入口：关闭「普通注册」后它是唯一的建号方式 -->
         <OAuthButtons v-if="registrationOpen" />
 
         <footer class="form-foot">

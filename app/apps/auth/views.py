@@ -61,7 +61,12 @@ def _login_ctx(with_captcha: bool = False):
 @require_feature("open_register")
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def register_get():
-    resp = make_response(render_template("auth/register.html", error="", **_login_ctx(with_captcha=True)))
+    # 「普通注册」被单独关闭时仍给出页面，但只渲染说明与登录入口（第三方注册走 /login）
+    password_open = feature_enabled("register_password")
+    error = "" if password_open else t(getattr(g, "lang", "zh"), "err_register_password_disabled")
+    resp = make_response(render_template(
+        "auth/register.html", error=error, password_register_open=password_open,
+        **_login_ctx(with_captcha=True)))
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -147,9 +152,14 @@ def lang_switch(lang):
 def register_post():
     lang = getattr(g, "lang", "zh")
 
-    def _fail(error: str):
+    def _fail(error: str, status: int = 400):
         return render_template("auth/register.html", error=error,
-                               **_login_ctx(with_captcha=True)), 400
+                               password_register_open=feature_enabled("register_password"),
+                               **_login_ctx(with_captcha=True)), status
+
+    # 管理员关闭普通注册后，密码建号一律拒绝（已有账号仍可用密码登录）
+    if not feature_enabled("register_password"):
+        return _fail(t(lang, "err_register_password_disabled"), 403)
 
     # 服务条款同意勾选放在验证码之前：未勾选时不白白消耗一次性验证码
     if request.form.get("agree_terms") != "1":

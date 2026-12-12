@@ -264,6 +264,7 @@ DEFAULT_CONFIG = {
         "benben": True,
         "share_links": True,
         "open_register": True,
+        "register_password": True,           # 普通（密码）注册；关闭后仅第三方授权可建号
         "note_tags": True,
         "note_folders": True,
         "note_pins": True,
