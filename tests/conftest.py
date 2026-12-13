@@ -136,6 +136,21 @@ def force_local_downloads_manifest(monkeypatch):
     monkeypatch.setattr(app_config, "DOWNLOADS_MANIFEST_URL", "")
 
 
+@pytest.fixture(autouse=True)
+def cap_off_by_default(monkeypatch):
+    """默认关闭 Cap 人机验证。
+
+    绝大多数用例只验证业务语义（登录/注册/绑定的判定顺序、错误文案），逐个去解
+    Cap 挑战既慢又依赖外网。``tests/test_cap_captcha.py`` 通过 ``CAP_STATE`` 打开
+    真实校验路径，并注入假的 siteverify 层。
+    """
+    from app.core import cap
+    from support import CAP_STATE
+
+    CAP_STATE["on"] = False
+    monkeypatch.setattr(cap, "required", lambda: CAP_STATE["on"])
+
+
 @pytest.fixture(scope="class")
 def data_dir(tmp_path_factory, request):
     """每个测试类独立的临时数据目录，并重置全部运行时状态。"""

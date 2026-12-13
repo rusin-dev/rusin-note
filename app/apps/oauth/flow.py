@@ -66,6 +66,21 @@ def _guard_provider(provider: str) -> None:
 
 
 # ---------- 落点 ----------
+def _cap_ok() -> bool:
+    """第三方登录发起前的人机验证。
+
+    Cap 的 token 是一次性的，放进 URL 会被访问日志与 Referer 带走，所以发起授权
+    改为表单 POST 携带 ``cap-token``：GET 永远拿不到 token，一律判为未通过。
+    """
+    from app.core import cap
+
+    if not cap.required():
+        return True
+    if request.method != "POST":
+        return False
+    return cap.verify(cap.token_from(request.form))
+
+
 def _login_error(key: str):
     """登录阶段失败：回登录页并携带错误文案 key。"""
     if legacy_ui():
@@ -88,12 +103,12 @@ def _link_error(key: str, username: str):
 
 
 # ---------- 发起授权 ----------
-@bp.route("/oauth/<provider>")
+@bp.route("/oauth/<provider>", methods=["GET", "POST"])
 @limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
 def start(provider):
     _guard_provider(provider)
 
-    link_mode = request.args.get("link") == "1"
+    link_mode = request.args.get("link") == "1" or request.form.get("link") == "1"
     username = get_current_user()
     if link_mode and not username:
         # 绑定必须先登录：带上带查询串的站内路径，登录后原地回到绑定入口
@@ -103,7 +118,14 @@ def start(provider):
             here = f"{here}?{raw_query}"
         return redirect("/login?" + urllib.parse.urlencode({"next": here}))
 
+    # 登录/注册侧的第三方登录：先过 Cap 人机验证，通过后才跳授权页（避免拿本站
+    # 作为开放重定向跳板刷 Provider 配额）。已登录的绑定流程不再重复验证——会话
+    # 本身已经证明了用户，多一道无意义门槛只会让设置页变难用。
+    if not link_mode and not _cap_ok():
+        return _login_error("err_oauth_captcha")
+
     state = secrets.token_urlsafe(24)
+
     verifier = challenge = None
     if service.PROVIDERS[provider].get("pkce"):
         verifier, challenge = service.make_pkce()
@@ -118,7 +140,7 @@ def start(provider):
         "t": time.time(),
     }
     # 登录成功后的回跳（仅登录模式）：只接受站内绝对路径
-    next_path = request.args.get("next", "")
+    next_path = request.values.get("next", "")
     if next_path and not link_mode:
         login_next.remember(next_path)
 

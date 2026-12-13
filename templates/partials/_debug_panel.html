@@ -1,5 +1,5 @@
 {# 开发/排障诊断面板：仅 config.DEBUG_PANEL 且回环（或显式 remote）时由 base.html 引入。
-   暴露验证码答案/缺口、轨迹可疑度与置信度、IP 风控分、TTFB 等，生产切勿开启。 #}
+   暴露人机验证端点、TTFB 等内部信息，生产切勿开启。 #}
 {% macro row(k, v) %}
 <div class="dbg-row"><span>{{ k }}</span><b>{% if v is none %}—{% elif v is mapping or (v is sequence and v is not string) %}{{ v|tojson }}{% else %}{{ v }}{% endif %}</b></div>
 {% endmacro %}
@@ -62,43 +62,16 @@
             <div class="dbg-row"><span>transfer_bytes</span><b id="dbg-transfer">…</b></div>
         </div>
         <div class="dbg-sec">
-            <h4>验证码 Captcha</h4>
-            {{ row('type', debug_data.captcha.type) }}
-            {% if debug_data.captcha.challenge %}
-            {% set ch = debug_data.captcha.challenge %}
-            {{ row('token', ch.token) }}
-            {% if ch.type == 'image' %}
-            {{ row('answer(实际验证码)', ch.answer) }}
-            {% else %}
-            {{ row('target(缺口x)', ch.target) }}
-            {{ row('S(滑块量程)', ch.S) }}
-            {{ row('tm(拼图最远)', ch.tm) }}
-            {{ row('curve(阻尼)', ch.curve) }}
-            {% endif %}
-            {% endif %}
-            {% if debug_data.captcha.verify %}
-            {% set vf = debug_data.captcha.verify %}
-            <div class="dbg-row"><span>ok</span><b class="{{ 'dbg-ok' if vf.ok else 'dbg-bad' }}">{{ vf.ok }}</b></div>
-            {{ row('suspicion(可疑度)', vf.suspicion) }}
-            {{ row('confidence(置信度)', vf.confidence) }}
+            <h4>人机验证 Cap</h4>
+            {{ row('required', debug_data.cap.required) }}
+            {{ row('configured', debug_data.cap.configured) }}
+            {{ row('endpoint', debug_data.cap.endpoint) }}
+            {{ row('timeout_s', debug_data.cap.timeout_s) }}
+            {% if debug_data.cap.last_verify %}
+            {% set vf = debug_data.cap.last_verify %}
+            <div class="dbg-row"><span>last_ok</span><b class="{{ 'dbg-ok' if vf.ok else 'dbg-bad' }}">{{ vf.ok }}</b></div>
             {{ row('reason', vf.reason) }}
-            {{ row('tolerance_px', vf.tolerance) }}
-            {{ row('require_human', vf.require_human) }}
-            {{ row('slider_x', vf.slider_x) }}
             {% endif %}
-        </div>
-        <div class="dbg-sec">
-            <h4>风控 Risk</h4>
-            {{ row('enabled', debug_data.risk.enabled) }}
-            {{ row('ip', debug_data.risk.ip) }}
-            {{ row('score(风控值)', debug_data.risk.score) }}
-            {{ row('tier', debug_data.risk.tier) }}
-            {{ row('flagged', debug_data.risk.flagged) }}
-            {{ row('suspicious', debug_data.risk.suspicious) }}
-            {{ row('fails', debug_data.risk.fails) }}
-            {{ row('regs', debug_data.risk.regs) }}
-            {{ row('tolerance_px', debug_data.risk.tolerance_px) }}
-            {{ row('require_human', debug_data.risk.require_human) }}
         </div>
         <div class="dbg-sec">
             <h4>环境 Env</h4>
@@ -111,7 +84,7 @@
             {{ row('cache_backend', debug_data.env.cache_backend) }}
             {{ row('lang', debug_data.env.lang) }}
         </div>
-        <div class="dbg-warn">调试模式：暴露验证码与风控敏感信息，仅限本地排障。</div>
+        <div class="dbg-warn">调试模式：暴露内部诊断信息，仅限本地排障。</div>
         {% endif %}
     </div>
 </details>

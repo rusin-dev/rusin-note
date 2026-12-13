@@ -23,7 +23,7 @@
                 <label>{{ t('login_password') }}</label>
                 <input type="password" name="password" required autocomplete="current-password">
             </div>
-            {% include "partials/_captcha_row.html" %}
+            {% include "partials/_cap_row.html" %}
             <button type="submit">{{ t('login_submit') }}</button>
         </form>
 
@@ -33,10 +33,15 @@
         {% if oauth_providers %}
         <div class="oauth-grid">
             {% for p in oauth_providers %}
-            <a class="oauth-btn" href="/oauth/{{ p.key }}">
-                <i class="{{ p.icon }}" aria-hidden="true"></i>
-                <span>{{ p.label }}</span>
-            </a>
+            {# 授权入口必须是 POST：Cap 的 token 一次性、不能出现在 URL 里 #}
+            <form class="oauth-form" method="POST" action="/oauth/{{ p.key }}" data-cap-oauth>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="cap-token" value="">
+                <button type="submit" class="oauth-btn">
+                    <i class="{{ p.icon }}" aria-hidden="true"></i>
+                    <span>{{ p.label }}</span>
+                </button>
+            </form>
             {% endfor %}
         </div>
         <p class="oauth-terms">{{ t('oauth_terms_hint') }} <a href="/disclaimer" target="_blank" rel="noopener noreferrer">{{ t('reg_agree_terms_doc') }}</a></p>
@@ -60,5 +65,5 @@
     .oauth-terms { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; text-align: center; }
     .oauth-terms a { text-decoration: underline; }
 </style>
-{% include "partials/_captcha_js.html" %}
+{% include "partials/_cap_js.html" %}
 {% endblock %}

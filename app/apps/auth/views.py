@@ -1,7 +1,7 @@
 """注册、登录、登出、语言切换"""
 import urllib.parse
 from flask import (
-    Blueprint, abort, g, jsonify, make_response, redirect, render_template,
+    Blueprint, abort, g, make_response, redirect, render_template,
     request, session,
 )
 
@@ -33,26 +33,25 @@ PENDING_2FA_KEY = "pending_2fa"
 
 def _login_ctx(with_captcha: bool = False):
     """登录/注册页上下文：启用的第三方登录 Provider；with_captcha 为真且开关
-    打开时按配置签发一次性验证码（滑动拼图或图形码）。"""
+    打开时下发 Cap 人机验证的站点端点（widget 由前端渲染）。"""
     from app.apps.oauth import service as oauth_service
-    ctx = {
+    from app.core import cap
+
+    enabled = bool(with_captcha and cap.required())
+    return {
         "oauth_providers": oauth_service.available_providers(),
-        "captcha_enabled": False, "captcha_type": "", "captcha_token": "",
-        "captcha_svg": "", "captcha_slide": None,
+        "cap_enabled": enabled,
+        "cap_endpoint": cap.api_endpoint() if enabled else "",
+        # widget 自带中英文案，zh-TW/其他语言由 Cap 回退英文
+        "cap_lang": "zh-cn" if getattr(g, "lang", "zh") == "zh" else "en",
     }
-    if with_captcha and feature_enabled("login_captcha"):
-        from app.core import captcha
-        ch = captcha.build_challenge()
-        ctx.update({
-            "captcha_enabled": True,
-            "captcha_type": ch["type"],
-            "captcha_token": ch["token"],
-        })
-        if ch["type"] == "image":
-            ctx["captcha_svg"] = ch["svg"]
-        else:
-            ctx["captcha_slide"] = ch["slide"]
-    return ctx
+
+
+def _cap_ok(payload) -> bool:
+    """登录/注册前的人机验证：开关关闭时放行，否则把 token 交给 Cap 复核。"""
+    from app.core import cap
+
+    return cap.verify_payload(payload)
 
 
 # ---------- GET ----------
@@ -81,38 +80,6 @@ def login_get():
     # 防止浏览器缓存/BFCache 回退到旧版页面
     resp.headers["Cache-Control"] = "no-store"
     return resp
-
-
-@bp.route("/login/captcha", methods=["GET"])
-@limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
-def login_captcha_refresh():
-    """刷新验证码：按配置返回新的一次性图形码（token+svg）或滑动拼图挑战。"""
-    from app.core import captcha
-    if not feature_enabled("login_captcha"):
-        abort(404)
-    ch = captcha.build_challenge()
-    out = {"type": ch["type"], "token": ch["token"]}
-    if ch["type"] == "image":
-        out["svg"] = ch["svg"]
-    else:
-        out.update(ch["slide"])
-    return jsonify(out)
-
-
-@bp.route("/login/captcha/verify", methods=["POST"])
-@limiter.limit(lambda: f"{config.GET_RATE_MAX} per {config.GET_RATE_WINDOW} second")
-def login_captcha_verify():
-    """松手即校验：消耗一次性滑动挑战并累计 IP 风险；对齐才写 session 预校验，
-    供表单提交复用。仅返回 ok，不泄露缺口/可疑度（防对齐 oracle 与打草惊蛇）。"""
-    from app.core import captcha
-    if not feature_enabled("login_captcha"):
-        abort(404)
-    if captcha.current_type() != "slide":
-        return jsonify({"ok": False}), 400
-    ok = captcha.verify_form(request.form, g.client_ip)
-    if ok:
-        captcha.mark_slide_verified(request.form.get("captcha_token", ""))
-    return jsonify({"ok": bool(ok)})
 
 
 @bp.route("/logout", methods=["POST"])
@@ -165,11 +132,9 @@ def register_post():
     if request.form.get("agree_terms") != "1":
         return _fail(t(lang, "err_agree_terms"))
 
-    # 验证码先行校验（与登录一致）：一次性 token，成败即销毁，失败重新签发
-    if feature_enabled("login_captcha"):
-        from app.core import captcha
-        if not captcha.verify_form(request.form, g.client_ip):
-            return _fail(t(lang, "err_captcha"))
+    # 人机验证先行校验（与登录一致）：一次性 token，成败即作废，失败须重新解一次
+    if not _cap_ok(request.form):
+        return _fail(t(lang, "err_captcha"))
 
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")
@@ -193,10 +158,6 @@ def register_post():
     if not register_user(username, {"salt": salt, "hash": hashed}):
         return _fail(t(lang, "err_username_taken"))
 
-    # IP 风险体系：可疑 IP 的后续注册静默打风控标（不阻断、不提示，避免打草惊蛇）
-    from app.core import captcha_risk
-    captcha_risk.on_register(g.client_ip, username)
-
     token = create_session(username)
     # 注册发生在会话建立之前，请求钩子拿不到用户名，这里显式记审计日志
     audit.record(username, "注册账号", g.client_ip, "POST", "/register")
@@ -210,12 +171,10 @@ def register_post():
 @limiter.limit(lambda: f"{config.RATE_MAX} per {config.RATE_WINDOW} second")
 def login_post():
     lang = getattr(g, "lang", "zh")
-    # 验证码先行校验：一次性 token，无论成败即销毁（防重放），失败重新签发
-    if feature_enabled("login_captcha"):
-        from app.core import captcha
-        if not captcha.verify_form(request.form, g.client_ip):
-            return render_template("auth/login.html", error=t(lang, "err_captcha"),
-                                   **_login_ctx(with_captcha=True)), 400
+    # 人机验证先行校验：一次性 token，无论成败即作废（防重放），失败须重新解一次
+    if not _cap_ok(request.form):
+        return render_template("auth/login.html", error=t(lang, "err_captcha"),
+                               **_login_ctx(with_captcha=True)), 400
 
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")

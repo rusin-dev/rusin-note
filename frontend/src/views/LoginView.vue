@@ -5,7 +5,7 @@ import { LogIn } from 'lucide-vue-next';
 
 import { ApiError } from '@/api/client';
 import AuthShell from '@/components/AuthShell.vue';
-import CaptchaBox from '@/components/CaptchaBox.vue';
+import CapChallenge from '@/components/CapChallenge.vue';
 import OAuthButtons from '@/components/OAuthButtons.vue';
 import { oauthMessage } from '@/lib/oauthMessages';
 import { useSessionStore } from '@/stores/session';
@@ -16,7 +16,7 @@ const route = useRoute();
 
 const username = ref('');
 const password = ref('');
-const captchaRef = ref<InstanceType<typeof CaptchaBox> | null>(null);
+const capRef = ref<InstanceType<typeof CapChallenge> | null>(null);
 // 第三方登录失败时服务端以 ?oauth_error=<key> 回跳，直接展示对应文案
 const error = ref(oauthMessage(route.query.oauth_error));
 const loading = ref(false);
@@ -27,6 +27,13 @@ const nextPath = computed(() => {
     return next.startsWith('/') && !next.startsWith('//') ? next : '';
 });
 
+/** 取一个人机验证 token：未开启验证时返回空串，开启但没解出来就抛错（不放行）。 */
+async function ensureVerify(): Promise<string> {
+    if (!session.captchaRequired) return '';
+    if (!capRef.value) throw new Error('人机验证组件未就绪，请刷新页面重试');
+    return capRef.value.ensure();
+}
+
 async function submit() {
     if (loading.value) return;
     error.value = '';
@@ -34,14 +41,10 @@ async function submit() {
         error.value = '请填写用户名和密码';
         return;
     }
-    if (session.captchaRequired && captchaRef.value && !captchaRef.value.isReady()) {
-        error.value = '请先填写验证码';
-        return;
-    }
     loading.value = true;
     try {
-        const captcha = session.captchaRequired ? captchaRef.value?.payload() : undefined;
-        await session.login(username.value.trim(), password.value, captcha);
+        const capToken = await ensureVerify();
+        await session.login(username.value.trim(), password.value, capToken);
         // 服务端路由（如 /oauth/... 的第三方绑定入口）没有对应前端路由，
         // 必须整页跳转，否则 SPA 会落到 NotFound
         const target = nextPath.value || '/';
@@ -52,8 +55,8 @@ async function submit() {
         router.replace(target);
     } catch (err) {
         error.value = err instanceof Error ? err.message : '登录失败';
-        // 验证码一次性：无论过期还是填错，都换一张再让用户重试
-        if (err instanceof ApiError && err.code === 'captcha') captchaRef.value?.refresh();
+        // token 一次性：被服务端拒绝或已过期就作废，让用户重新验证一次
+        if (err instanceof ApiError && err.code === 'captcha') capRef.value?.reset();
     } finally {
         loading.value = false;
     }
@@ -90,7 +93,7 @@ async function submit() {
                 />
             </label>
 
-            <CaptchaBox v-if="session.captchaRequired" ref="captchaRef" />
+            <CapChallenge v-if="session.captchaRequired" ref="capRef" :endpoint="session.capEndpoint" />
             <p v-if="error" class="field-error" role="alert">{{ error }}</p>
 
             <button class="btn btn-primary btn-block" type="submit" :disabled="loading">
@@ -99,7 +102,7 @@ async function submit() {
             </button>
         </form>
 
-        <OAuthButtons :next="nextPath" />
+        <OAuthButtons :next="nextPath" :ensure-verify="ensureVerify" />
 
         <footer class="form-foot">
             还没有账号？

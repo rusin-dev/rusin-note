@@ -5,7 +5,7 @@ import { UserPlus } from 'lucide-vue-next';
 
 import { ApiError } from '@/api/client';
 import AuthShell from '@/components/AuthShell.vue';
-import CaptchaBox from '@/components/CaptchaBox.vue';
+import CapChallenge from '@/components/CapChallenge.vue';
 import OAuthButtons from '@/components/OAuthButtons.vue';
 import { useSessionStore } from '@/stores/session';
 
@@ -16,7 +16,7 @@ const username = ref('');
 const password = ref('');
 const confirm = ref('');
 const agree = ref(false);
-const captchaRef = ref<InstanceType<typeof CaptchaBox> | null>(null);
+const capRef = ref<InstanceType<typeof CapChallenge> | null>(null);
 const error = ref('');
 const loading = ref(false);
 
@@ -24,6 +24,13 @@ const loading = ref(false);
 // register_password 只关「密码注册」，关掉后仅第三方授权（CP OAuth）可建号
 const registrationOpen = computed(() => session.feature('open_register'));
 const passwordOpen = computed(() => registrationOpen.value && session.feature('register_password'));
+
+/** 取一个人机验证 token：未开启验证时返回空串，开启但没解出来就抛错（不放行）。 */
+async function ensureVerify(): Promise<string> {
+    if (!session.captchaRequired) return '';
+    if (!capRef.value) throw new Error('人机验证组件未就绪，请刷新页面重试');
+    return capRef.value.ensure();
+}
 
 async function submit() {
     if (loading.value) return;
@@ -40,13 +47,9 @@ async function submit() {
         error.value = '请先阅读并同意服务条款';
         return;
     }
-    if (session.captchaRequired && captchaRef.value && !captchaRef.value.isReady()) {
-        error.value = '请先填写验证码';
-        return;
-    }
     loading.value = true;
     try {
-        const captcha = session.captchaRequired ? captchaRef.value?.payload() : undefined;
+        const capToken = await ensureVerify();
         await session.register(
             {
                 username: username.value.trim(),
@@ -54,12 +57,13 @@ async function submit() {
                 confirm: confirm.value,
                 agree_terms: agree.value
             },
-            captcha
+            capToken
         );
         router.replace('/');
     } catch (err) {
         error.value = err instanceof Error ? err.message : '注册失败';
-        if (err instanceof ApiError && err.code === 'captcha') captchaRef.value?.refresh();
+        // token 一次性：被服务端拒绝或已过期就作废，让用户重新验证一次
+        if (err instanceof ApiError && err.code === 'captcha') capRef.value?.reset();
     } finally {
         loading.value = false;
     }
@@ -105,7 +109,7 @@ async function submit() {
                 <span>我已阅读并同意 <a href="/disclaimer" target="_blank" rel="noopener">服务条款与免责声明</a></span>
             </label>
 
-            <CaptchaBox v-if="session.captchaRequired" ref="captchaRef" />
+            <CapChallenge v-if="session.captchaRequired" ref="capRef" :endpoint="session.capEndpoint" />
 
             <p v-if="error" class="field-error" role="alert">{{ error }}</p>
 
@@ -116,7 +120,7 @@ async function submit() {
         </form>
 
         <!-- 只要站点开放注册就保留第三方入口：关闭「普通注册」后它是唯一的建号方式 -->
-        <OAuthButtons v-if="registrationOpen" />
+        <OAuthButtons v-if="registrationOpen" :ensure-verify="ensureVerify" />
 
         <footer class="form-foot">
             已有账号？

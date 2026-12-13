@@ -1,0 +1,9 @@
+{# Cap 人机验证（自托管 CAPTCHA）：登录、注册、第三方登录发起前都必须先通过。
+   组件自带勾选框与中英文案；表单提交时由 widget 写入隐藏域 cap-token。 #}
+{% if cap_enabled %}
+<div class="form-group cap-field">
+    <cap-widget required
+                data-cap-api-endpoint="{{ cap_endpoint }}"
+                data-cap-lang="{{ cap_lang }}"></cap-widget>
+</div>
+{% endif %}

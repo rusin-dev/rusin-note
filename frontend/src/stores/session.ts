@@ -14,6 +14,8 @@ interface SessionState {
     features: Record<string, boolean>;
     limits: Record<string, number>;
     captchaRequired: boolean;
+    /** Cap widget 的挑战端点；captchaRequired 为 false 时为空 */
+    capEndpoint: string;
     /** 可用的第三方登录平台（登录页/注册页渲染入口） */
     oauthProviders: OAuthProvider[];
     lastError: string;
@@ -28,6 +30,7 @@ export const useSessionStore = defineStore('session', {
         features: {},
         limits: {},
         captchaRequired: false,
+        capEndpoint: '',
         oauthProviders: [],
         lastError: ''
     }),
@@ -45,6 +48,7 @@ export const useSessionStore = defineStore('session', {
             this.features = info.features || {};
             this.limits = info.limits || {};
             this.captchaRequired = Boolean(info.captcha);
+            this.capEndpoint = info.cap_endpoint || '';
             this.oauthProviders = info.oauth_providers || [];
             setCsrfToken(info.csrf);
             document.title = info.site?.name || '如形の笔记';
@@ -70,11 +74,11 @@ export const useSessionStore = defineStore('session', {
             bootstrapPromise = null;
             return this.bootstrap();
         },
-        async login(username: string, password: string, captcha?: Record<string, string>) {
+        async login(username: string, password: string, capToken?: string) {
             const result = await api.post<{ user: SessionUser; csrf: string }>('/auth/login', {
                 username,
                 password,
-                ...(captcha || {})
+                ...(capToken ? { cap_token: capToken } : {})
             });
             this.csrf = result.csrf;
             setCsrfToken(result.csrf);
@@ -86,10 +90,10 @@ export const useSessionStore = defineStore('session', {
             password: string;
             confirm: string;
             agree_terms: boolean;
-        }, captcha?: Record<string, string>) {
+        }, capToken?: string) {
             const result = await api.post<{ user: SessionUser; csrf: string }>(
                 '/auth/register',
-                { ...payload, ...(captcha || {}) }
+                { ...payload, ...(capToken ? { cap_token: capToken } : {}) }
             );
             this.csrf = result.csrf;
             setCsrfToken(result.csrf);

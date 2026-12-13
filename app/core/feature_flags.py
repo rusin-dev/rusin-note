@@ -70,7 +70,7 @@ FEATURES = [
     {"key": "oauth_cpoauth", "icon": "fa-trophy", "group": "security"},  # CP OAuth（cpoauth.com）
     {"key": "oauth_server", "icon": "fa-id-card", "group": "security"},  # OIDC Provider
     # 双因素 / 联系方式验证
-    {"key": "login_captcha", "icon": "fa-shield-halved", "group": "security"},   # 登录图形验证码（SVG，纯标准库）
+    {"key": "login_captcha", "icon": "fa-shield-halved", "group": "security"},   # 登录/注册人机验证（Cap，自托管 CAPTCHA）
     {"key": "two_factor_auth", "icon": "fa-shield-halved", "group": "security"},
     {"key": "email_verify", "icon": "fa-envelope", "group": "security"},
     {"key": "phone_verify", "icon": "fa-mobile-screen", "group": "security"},

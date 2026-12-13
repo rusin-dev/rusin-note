@@ -50,11 +50,6 @@ _SESSION_FEATURES = (
 )
 
 
-def _txt(zh: str, en: str) -> str:
-    """双语文案：核心 i18n 字典没有对应键时使用（不轻易扩键）。"""
-    return en if lang() == "en" else zh
-
-
 def _limit_write() -> str:
     return f"{config.RATE_MAX} per {config.RATE_WINDOW} second"
 
@@ -64,6 +59,7 @@ def auth_session():
     """一次拿齐：当前用户、CSRF 令牌、站点信息与启用中的功能开关。"""
     username = getattr(g, "current_user", None)
     from app.apps.oauth import service as oauth_service
+    from app.core import cap
     return ok({
         "authenticated": bool(username),
         "user": _user_payload(username) if username else None,
@@ -76,58 +72,19 @@ def auth_session():
             "max_attachment_size_kb": config.MAX_ATTACHMENT_SIZE_KB,
             "benben_max_length": config.BENBEN_MAX_LENGTH,
         },
-        "captcha": feature_enabled("login_captcha"),
+        # 人机验证（Cap）：开关 + 配置齐备才要求校验，前端据此渲染 widget
+        "captcha": cap.required(),
+        "cap_endpoint": cap.api_endpoint(),
         # 第三方登录入口：可用 = 总开关 ∧ 功能开关 ∧ 凭据已配置
         "oauth_providers": oauth_service.available_providers(),
     })
 
 
-@bp.route("/auth/captcha")
-def auth_captcha():
-    """登录/注册验证码挑战（仅在 login_captcha 开启时可用）。"""
-    if not feature_enabled("login_captcha"):
-        return fail(msg("err_feature_disabled"), 404, "feature_disabled")
-    from app.core import captcha
+def _cap_ok(payload: dict) -> bool:
+    """登录/注册前的人机验证：开关关闭时直接放行，否则交给 Cap 复核 token。"""
+    from app.core import cap
 
-    challenge = captcha.build_challenge()
-    return ok({
-        "type": challenge["type"],
-        "token": challenge["token"],
-        "svg": challenge.get("svg", ""),
-        "slide": challenge.get("slide"),
-    })
-
-
-@bp.route("/auth/captcha/verify", methods=["POST"])
-@limiter.limit(_limit_write)
-def auth_captcha_verify():
-    """滑动拼图松手预校验：通过后在会话里记下 token，提交表单时免二次校验。
-
-    与旧版 ``/login/captcha/verify`` 同一套判定（``captcha.verify_form``）：
-    位置对齐即通过，轨迹可疑度交 risk 累计；失败同样消耗挑战，前端须换新图。
-    图形验证码不需要预校验（提交时一次校对），故非 slide 类型直接拒绝。
-    """
-    if not feature_enabled("login_captcha"):
-        return fail(msg("err_feature_disabled"), 404, "feature_disabled")
-    from app.core import captcha
-
-    if captcha.current_type() != "slide":
-        return fail(_txt("当前验证码类型无需预校验", "Pre-verification only applies to slide captcha"),
-                    400, "captcha_type")
-
-    payload = body()
-    if not captcha.verify_form(payload, getattr(g, "client_ip", "")):
-        return fail(msg("err_captcha"), 400, "captcha")
-    captcha.mark_slide_verified(str(payload.get("captcha_token", "")))
-    return ok({"verified": True})
-
-
-def _captcha_ok(form_like: dict) -> bool:
-    if not feature_enabled("login_captcha"):
-        return True
-    from app.core import captcha
-
-    return captcha.verify_form(form_like, getattr(g, "client_ip", ""))
+    return cap.verify_payload(payload)
 
 
 @bp.route("/auth/login", methods=["POST"])
@@ -136,7 +93,7 @@ def auth_login():
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))
 
-    if not _captcha_ok(payload):
+    if not _cap_ok(payload):
         return fail(msg("err_captcha"), 400, "captcha")
 
     if len(password) > config.PW_MAX_LENGTH:
@@ -181,7 +138,7 @@ def auth_register():
     payload = body()
     if payload.get("agree_terms") not in (True, 1, "1", "true"):
         return fail(msg("err_agree_terms"), 400, "terms")
-    if not _captcha_ok(payload):
+    if not _cap_ok(payload):
         return fail(msg("err_captcha"), 400, "captcha")
 
     username = str(payload.get("username", "")).strip()
@@ -203,12 +160,6 @@ def auth_register():
     hashed = hash_password(password, salt)
     if not register_user(username, {"salt": salt, "hash": hashed}):
         return fail(msg("err_username_taken"), 409, "username_taken")
-
-    try:
-        from app.core import captcha_risk
-        captcha_risk.on_register(getattr(g, "client_ip", ""), username)
-    except Exception:
-        pass
 
     token = create_session(username)
     audit.record(username, "注册账号", getattr(g, "client_ip", ""), "POST", "/api/v1/auth/register")

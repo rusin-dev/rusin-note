@@ -78,10 +78,6 @@ KV_FILE_MAP = {
     "two_factor": "two_factor.json",
     "user_contacts": "user_contacts.json",
     "verification_codes": "verification_codes.json",
-    "login_captchas": "login_captchas.json",
-    "slide_captchas": "slide_captchas.json",
-    "captcha_ip_risk": "captcha_ip_risk.json",
-    "captcha_risk_flags": "captcha_risk_flags.json",
     "notifications": "notifications.json",
     # 全站通知：公告本身只存一份，用户侧按 notice_reads 记录已读；撤回只改公告状态
     "site_notices": "site_notices.json",

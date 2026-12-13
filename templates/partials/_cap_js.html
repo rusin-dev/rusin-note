@@ -1,0 +1,35 @@
+{# Cap 人机验证：脚本与 WASM 全部自托管（jsDelivr 在国内不可达），版本固定 0.1.66。
+   自定义资源地址必须在 widget 脚本之前赋值；页面若改用 nonce 型 CSP，把
+   window.CAP_SCRIPT_NONCE / window.CAP_CSS_NONCE 也放在同一段里。 #}
+{% if cap_enabled %}
+<script>
+    window.CAP_CUSTOM_WASM_URL = "{{ url_for('static', filename='cap/cap_wasm_bg.wasm') }}";
+    window.CAP_CUSTOM_HASHWX_URL = "{{ url_for('static', filename='cap/hashwx.wasm') }}";
+    window.CAP_PAKO_URL = "{{ url_for('static', filename='cap/pako_inflate.min.js') }}";
+</script>
+<script src="{{ url_for('static', filename='cap/cap-widget-0.1.66.min.js') }}"></script>
+<script>
+    (function () {
+        var widget = document.querySelector("cap-widget");
+
+        // 第三方登录：授权入口是 POST 表单（token 不能进 URL，否则会被日志/Referer 带走）。
+        // 已解出 token 就直接带上；没解出就现解一次，成功后再原生提交。
+        var forms = document.querySelectorAll("form[data-cap-oauth]");
+        for (var i = 0; i < forms.length; i++) {
+            (function (form) {
+                var field = form.querySelector('input[name="cap-token"]');
+                form.addEventListener("submit", function (event) {
+                    if (!widget || !field) { return; }
+                    if (widget.token) { field.value = widget.token; return; }
+                    event.preventDefault();
+                    widget.solve().then(function (result) {
+                        if (!result || !result.success || !result.token) { return; }
+                        field.value = result.token;
+                        form.submit();  // 原生提交：不再触发本监听
+                    }).catch(function () {});
+                });
+            })(forms[i]);
+        }
+    })();
+</script>
+{% endif %}

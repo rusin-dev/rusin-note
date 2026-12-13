@@ -104,12 +104,10 @@ _RULES: list[tuple[frozenset, re.Pattern, str]] = [
     (_ANY, re.compile(r"^/org/.+$"), "组织协作操作"),
 ]
 
-# 高频且无审计价值的写请求：验证码校验、Markdown 预览渲染等
+# 高频且无审计价值的写请求：Markdown 预览渲染等
 _SKIP_PATTERNS: tuple[re.Pattern, ...] = (
     re.compile(r"^/static/"),
     re.compile(r"^/api/v1/markdown/render$"),
-    re.compile(r"^/api/v1/auth/captcha"),
-    re.compile(r"^/login/captcha"),
 )
 
 

@@ -290,30 +290,11 @@
       "token": ""
     }
   },
-  "captcha": {
-    "type": "image",
-    "slide": {
-      "width": 320,
-      "height": 160,
-      "piece": 46,
-      "tolerance_px": 6,
-      "ttl_seconds": 300,
-      "min_drag_ms": 250,
-      "max_drag_ms": 20000,
-      "min_samples": 8,
-      "damping_min": 0.55,
-      "damping_max": 2.2
-    },
-    "risk": {
-      "enabled": true,
-      "decay_hours": 12,
-      "suspicious_points": 14,
-      "fail_points": 5,
-      "escalate_score": 30,
-      "flag_score": 60,
-      "reg_window_seconds": 3600,
-      "max_registrations": 2
-    }
+  "cap": {
+    "enabled": true,
+    "url": "https://cap.rusin.top",
+    "site_key": "56bf673d74",
+    "timeout_seconds": 8
   },
   "features": {
     "world_notes": true,
@@ -343,7 +324,7 @@
     "two_factor_auth": false,
     "email_verify": false,
     "phone_verify": false,
-    "login_captcha": false
+    "login_captcha": true
   },
   "admin_users": [
     "sysadmin"

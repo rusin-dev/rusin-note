@@ -205,13 +205,32 @@
 
    桌面端的「检查更新」读取本站 `/downloads/manifest.json`，与随包携带的 `data/metadata.json` 比对版本与渠道；渠道不一致的清单会被拒绝。构建与发布流程见 [桌面客户端](desktop.md)。
 
-## 登录验证码
+## 登录人机验证（Cap）
 
-- `captcha`：登录 / 注册页验证码，整体受功能开关 `login_captcha` 控制（默认开）。  
-   - `type`：验证码类型，默认 `image`（SVG 图形码，矢量路径渲染、不含可读文本节点）；设为 `slide` 切换为滑动拼图行为验证。  
-   - `slide`：滑动拼图参数（仅 `type=slide` 生效）：`width` / `height` 背景尺寸（默认 320×160）、`piece` 拼图边长（46）、`tolerance_px` 对齐容差（6，风险升级时收紧）、`ttl_seconds` 挑战有效期（300）、`min_drag_ms` / `max_drag_ms` 轨迹时长上下限（250 / 20000）、`min_samples` 最少采样点（8）、`damping_min` / `damping_max` 随机阻尼局部斜率范围（0.55 / 2.2）。  
-   - `risk`：IP 风险分体系：`enabled`（true）、`decay_hours` 半衰期（12）、`suspicious_points` 可疑放行加分（14）、`fail_points` 失败加分（5）、`escalate_score` 收紧阈值（30）、`flag_score` 标记阈值（60）、`reg_window_seconds` 注册计数窗口（3600）、`max_registrations` 窗口内第 N 次可疑注册即标记（2）。  
-   滑动拼图为「松手即校验」：一次挑战只允许一段连续拖拽，服务端确认对齐才提示通过，未对齐或拖拽中断自动更换新图；位置对齐即静默放行，轨迹可疑度累计 IP 风险分并逐步收紧验证（不打草惊蛇）。缺口位置与阻尼曲线仅存服务端，前端不下发答案。
+登录、注册与第三方登录发起前的人机验证，使用自托管 [Cap](https://trycap.dev)（工作量证明 + 浏览器指纹）。挑战与复核都由自己的 Cap 服务端完成，不依赖任何第三方 CAPTCHA 厂商；本站只负责把 token 交给 `/siteverify` 复核。整体受功能开关 `login_captcha` 控制（默认开）。
+
+- `cap`：本段配置。  
+   - `enabled`：本段总开关（默认 `true`）。关闭后即使 `login_captcha` 打开也不校验。  
+   - `url`：Cap 服务端地址（默认 `https://cap.rusin.top`）。**公开信息**，会下发到前端；也可用环境变量 `CAP_URL` 覆盖（优先），末尾斜杠自动去掉，不符合 `http(s)://` 格式的值会被忽略。  
+   - `site_key`：站点公钥（默认 `56bf673d74`）。**公开信息**，会下发到前端；也可用环境变量 `CAP_SITE_KEY` 覆盖（优先）。  
+   - `timeout_seconds`：调用 `siteverify` 的超时秒数（默认 `8`，下限 1）。超时按校验失败处理。  
+
+- **密钥**：`CAP_SECRET`（`sk-` 开头）应**只从环境变量提供**，不要写进 `config.json`（会随仓库泄漏）。`cap.secret` 字段虽然仍会被读取，但仅为兼容遗留配置，不推荐。
+- **漏配的失败模式**：`login_captcha` 打开而 `CAP_URL` / `CAP_SITE_KEY` / `CAP_SECRET` 未配齐时，`cap.required()` 为假——**跳过**校验并打一次告警日志。这是有意的取舍：一个漏配的环境变量不该让整站无法登录。部署后请确认日志里没有这条告警。
+
+**校验语义（fail closed）**：受保护的表单必须带 widget 写入的隐藏域 `cap-token`（JSON API 用 `cap_token` 字段）。后端在**产生任何副作用之前** `POST {url}/{site_key}/siteverify`，请求体 `{"secret": ..., "response": token}`，只有响应里 `success` 为 `true` 才放行；`riskFlags` / `behavior` 等附加字段不参与判断。缺 token、校验失败、超时、网络错误、非 JSON 响应一律拒绝。token 一次性、有效期 2 小时，重放由 Cap 服务端拒绝（`Token not found`），本站不额外缓存 token（避免多实例状态不一致）。
+
+**覆盖范围**：
+
+| 入口 | 是否校验 |
+|---|---|
+| 密码登录 `/login`、`POST /api/v1/auth/login` | 是 |
+| 密码注册 `/register`、`POST /api/v1/auth/register` | 是（条款勾选之后、建号之前） |
+| 第三方登录发起 `/oauth/<provider>` | 是（连接上游之前） |
+| 已登录用户的 `?link=1` 绑定 | 否（已有会话证明身份） |
+| 邮箱 / 手机验证码登录 `/login/otp` | 否 |
+
+**前端与运维**：`<cap-widget>` 的脚本与 WASM 自托管在 `app/static/cap/`（jsDelivr 在国内不可达），版本锁定 `0.1.66`，升级步骤见该目录的 `README.md`。第三方登录入口是 POST 表单而非链接——token 不能出现在 URL 里，否则会被访问日志、Referer 带走；未解出 token 时前端先 `solve()` 再原生提交。`siteverify` 调用会带自定义 UA（`Rusin-Note/2.0 (+cap-siteverify)`），因为 `Python-urllib` 默认 UA 会被 Cap 前置的 Cloudflare Browser Integrity Check 直接 403（Error 1010），改动时不要删掉。
 
 ## 密码策略
 

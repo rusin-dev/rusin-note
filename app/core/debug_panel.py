@@ -1,8 +1,8 @@
 """开发/排障诊断面板：仅在显式开启（--debug-panel / RUSIN_DEBUG_PANEL）时渲染。
 
-把请求上下文、服务端耗时、验证码挑战与校验结果（答案/缺口/阻尼曲线/轨迹可疑度与
-置信度）、IP 风控分、运行环境汇总为一个快照，供模板 partial 可视化。因暴露敏感
-信息，默认仅回环客户端可见（RUSIN_DEBUG_PANEL_REMOTE=1 才放行远程）。
+把请求上下文、服务端耗时、人机验证（Cap）开关与端点、运行环境汇总为一个快照，
+供模板 partial 可视化。因暴露内部信息，默认仅回环客户端可见
+（RUSIN_DEBUG_PANEL_REMOTE=1 才放行远程）。密钥永远不进快照。
 """
 from __future__ import annotations
 
@@ -47,25 +47,21 @@ def _perf() -> dict:
     return {"server_ms": server_ms}
 
 
-def _captcha() -> dict:
-    from app.core import captcha
-    out = {"type": captcha.current_type()}
-    challenge = getattr(g, "debug_challenge", None)
-    if challenge:
-        out["challenge"] = challenge
-    verify = getattr(g, "debug_verify", None)
-    if verify:
-        out["verify"] = verify
+def _cap() -> dict:
+    """人机验证快照：只放开关、端点与最近一次校验结论，密钥永不出现在这里。"""
+    from app.core import cap
+
+    out = {
+        "required": cap.required(),
+        "configured": cap.configured(),
+        "endpoint": cap.api_endpoint(),
+        "verify_url": cap.verify_url(),
+        "timeout_s": config.CAP_TIMEOUT,
+    }
+    last = getattr(g, "debug_cap_verify", None)
+    if last:
+        out["last_verify"] = last
     return out
-
-
-def _risk() -> dict:
-    from app.core import captcha_risk
-    ip = getattr(g, "client_ip", "") or ""
-    state = captcha_risk.get_state(ip)
-    tolerance, require_human = captcha_risk.difficulty(ip)
-    return {"enabled": captcha_risk.enabled(), "ip": ip, **state,
-            "tolerance_px": tolerance, "require_human": require_human}
 
 
 def _env() -> dict:
@@ -84,5 +80,4 @@ def _env() -> dict:
 
 def snapshot() -> dict:
     """汇总当前请求的诊断快照（仅开关开启时由 context processor 调用）。"""
-    return {"request": _request(), "perf": _perf(), "captcha": _captcha(),
-            "risk": _risk(), "env": _env()}
+    return {"request": _request(), "perf": _perf(), "cap": _cap(), "env": _env()}

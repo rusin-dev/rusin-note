@@ -207,13 +207,32 @@ This document lists every `config.json` setting and environment variable, its me
 
     The desktop client's "check for updates" reads this site's `/downloads/manifest.json` and compares it against the bundled `data/metadata.json`; a manifest whose channel does not match is rejected. See [Desktop client](desktop.md) for the build and release flow.
 
-## Login captcha
+## Login human verification (Cap)
 
-- `captcha`: login / registration captcha, governed overall by the `login_captcha` feature flag (on by default).  
-   - `type`: captcha type, default `image` (SVG image captcha rendered as vector paths with no readable text nodes); set to `slide` to switch to the slide-puzzle behavioral captcha.  
-   - `slide`: slide-puzzle parameters (only when `type=slide`): `width` / `height` background size (default 320×160), `piece` puzzle edge length (46), `tolerance_px` alignment tolerance (6, tightened as risk escalates), `ttl_seconds` challenge lifetime (300), `min_drag_ms` / `max_drag_ms` trajectory duration bounds (250 / 20000), `min_samples` minimum sample points (8), `damping_min` / `damping_max` random damping local-slope range (0.55 / 2.2).  
-   - `risk`: IP risk-score system: `enabled` (true), `decay_hours` half-life (12), `suspicious_points` points per suspicious pass (14), `fail_points` points per failure (5), `escalate_score` tightening threshold (30), `flag_score` flagging threshold (60), `reg_window_seconds` registration counting window (3600), `max_registrations` the Nth suspicious registration within the window gets flagged (2).  
-   The slide puzzle verifies on release: one challenge allows a single continuous drag, success is shown only after the server confirms alignment, and a misaligned or interrupted drag automatically loads a fresh puzzle. Position alignment passes silently while trajectory suspicion accumulates into the IP risk score and progressively tightens verification (no tipping off). The gap position and damping curve live only on the server; the answer is never sent to the client.
+Human verification before sign-in, sign-up and starting a third-party login, using a self-hosted [Cap](https://trycap.dev) instance (proof of work + browser fingerprinting). Both the challenge and the check run on your own Cap server — no third-party CAPTCHA vendor is involved; this site only forwards the token to `/siteverify`. Governed overall by the `login_captcha` feature flag (on by default).
+
+- `cap`: configuration for this feature.  
+   - `enabled`: master switch for this section (default `true`). When off, no verification happens even if `login_captcha` is on.  
+   - `url`: Cap server base URL (default `https://cap.rusin.top`). **Public information**, sent to the browser; can be overridden by the `CAP_URL` environment variable (takes precedence). A trailing slash is stripped and a value that is not a valid `http(s)://` URL is ignored.  
+   - `site_key`: site public key (default `56bf673d74`). **Public information**, sent to the browser; can be overridden by `CAP_SITE_KEY` (takes precedence).  
+   - `timeout_seconds`: timeout for the `siteverify` call in seconds (default `8`, minimum 1). A timeout counts as a failed check.  
+
+- **Secret**: `CAP_SECRET` (starts with `sk-`) should be **supplied via the environment only** — never put it in `config.json` (it would leak with the repository). A `cap.secret` field is still read for backwards compatibility but is not recommended.
+- **Failure mode when misconfigured**: if `login_captcha` is on but `CAP_URL` / `CAP_SITE_KEY` / `CAP_SECRET` are incomplete, `cap.required()` is false — verification is **skipped** and a warning is logged once. This is deliberate: one missing environment variable should not lock everyone out of the site. After deploying, check that this warning is absent from the logs.
+
+**Check semantics (fail closed)**: a protected form must carry the `cap-token` hidden field written by the widget (JSON APIs use the `cap_token` field). Before **any side effect** the backend `POST`s `{"secret": ..., "response": token}` to `{url}/{site_key}/siteverify` and only proceeds when `success` is `true`; extra fields such as `riskFlags` / `behavior` do not affect the decision. A missing token, a failed check, a timeout, a network error or a non-JSON response is always rejected. Tokens are single-use and valid for 2 hours; replays are rejected by the Cap server (`Token not found`) and this site keeps no token cache (avoiding cross-instance state divergence).
+
+**Coverage**:
+
+| Entry point | Verified |
+|---|---|
+| Password sign-in `/login`, `POST /api/v1/auth/login` | Yes |
+| Password sign-up `/register`, `POST /api/v1/auth/register` | Yes (after the terms checkbox, before the account is created) |
+| Third-party login start `/oauth/<provider>` | Yes (before contacting the upstream provider) |
+| `?link=1` account linking for a signed-in user | No (the session already proves identity) |
+| Email / phone code sign-in `/login/otp` | No |
+
+**Frontend and operations**: the `<cap-widget>` script and WASM files are self-hosted in `app/static/cap/` (jsDelivr is unreachable from mainland China), pinned to `0.1.66`; upgrade steps are in that directory's `README.md`. Third-party login entries are POST forms rather than links — the token must never appear in a URL, where access logs and `Referer` would capture it; when no token exists yet the frontend calls `solve()` and then submits natively. The `siteverify` call sends a custom User-Agent (`Rusin-Note/2.0 (+cap-siteverify)`) because the default `Python-urllib` UA is blocked with 403 (Error 1010) by the Cloudflare Browser Integrity Check in front of Cap — do not remove it.
 
 ## Password policy
 

@@ -1,6 +1,7 @@
 /** 第三方登录错误文案：服务端以 `oauth_error=<key>` 回跳，前端负责翻译成中文。 */
 const OAUTH_ERRORS: Record<string, string> = {
     err_oauth_denied: '已取消第三方授权',
+    err_oauth_captcha: '第三方登录前需先完成人机验证，请重试',
     err_oauth_state: '授权状态校验失败，请重新发起登录',
     err_oauth_failed: '第三方登录失败，请稍后重试',
     err_oauth_no_account: '该第三方账号尚未绑定任何本站账号，请先用密码登录后在设置中绑定',

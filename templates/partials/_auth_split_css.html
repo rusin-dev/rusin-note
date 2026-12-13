@@ -22,35 +22,17 @@ body.auth-page .container {
 .auth-agree input[type="checkbox"] { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--link); cursor: pointer; }
 .auth-agree label { cursor: pointer; }
 .auth-agree a { text-decoration: underline; }
-/* 图形验证码：输入框 + 图片 + 刷新按钮同行 */
-.captcha-row { display: flex; align-items: center; gap: 10px; }
-.auth-form .captcha-row input { flex: 1 1 auto; min-width: 0; width: auto; }
-.captcha-img { flex-shrink: 0; cursor: pointer; line-height: 0; border-radius: 10px; border: 1px solid var(--card-border); overflow: hidden; }
-.captcha-refresh { flex: 0 0 auto; width: 40px; height: 46px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; background: var(--btn-bg); border: 1px solid var(--border); color: var(--text); cursor: pointer; }
-.captcha-refresh:hover { background: var(--btn-hover); }
-/* 滑动拼图验证码：背景缺口 + 可拖动拼图块 + 滑轨（尺寸由 JS 按渲染宽度缩放） */
-.slide-captcha { position: relative; width: 320px; max-width: 100%; user-select: none; -webkit-user-select: none; }
-.slide-stage { position: relative; line-height: 0; }
-.slide-bg { position: relative; width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--card-border); background: var(--card-bg); }
-.slide-bg svg, .slide-bg img { width: 100%; height: auto; display: block; }
-.slide-piece { position: absolute; left: 0; line-height: 0; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45)); }
-.slide-piece svg, .slide-piece img { width: 100%; height: auto; display: block; }
-.slide-captcha .slide-refresh { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 8px; font-size: 13px; z-index: 3; }
-.slide-track { position: relative; height: 42px; margin-top: 10px; background: var(--btn-bg); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.slide-track-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--link); opacity: 0.22; }
-.slide-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); pointer-events: none; z-index: 1; }
-.slide-thumb { position: absolute; left: 0; top: 0; height: 100%; width: 46px; display: flex; align-items: center; justify-content: center; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; cursor: grab; touch-action: none; color: var(--text); z-index: 2; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
-.slide-thumb:active { cursor: grabbing; }
-.slide-thumb:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-.slide-captcha.is-dragging .slide-thumb { border-color: var(--link); }
-.slide-captcha.is-checking .slide-thumb { border-color: var(--link); cursor: progress; }
-.slide-captcha.is-checking .slide-hint { color: var(--link); }
-.slide-captcha.is-ok .slide-thumb { background: var(--link); border-color: var(--link); color: #ffffff; }
-.slide-captcha.is-ok .slide-track-fill { opacity: 0.32; }
-.slide-captcha.is-ok .slide-hint { color: var(--link); font-weight: 600; }
-.slide-captcha.is-fail .slide-thumb { border-color: #d64545; color: #d64545; }
-.slide-captcha.is-fail .slide-hint { color: #d64545; font-weight: 600; }
-.slide-captcha.is-ok .slide-thumb, .slide-captcha.is-fail .slide-thumb { cursor: default; }
+/* 人机验证（Cap widget）：组件自带阴影 DOM 与中英文案，这里只控间距与主题色 */
+.auth-form cap-widget { display: block; margin-bottom: 4px; --cap-background: var(--card-bg); --cap-border-color: var(--card-border); --cap-color: var(--text); }
+/* 第三方登录按钮：POST 表单（带上 cap-token 与 CSRF），按钮外观保持原来的描边样式 */
+.oauth-form { margin: 0; }
+.auth-form .oauth-form button[type="submit"] {
+    width: 100%; height: auto; padding: 10px 14px; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--card-bg); color: var(--text); border: 1px solid var(--card-border);
+    border-radius: 8px; cursor: pointer;
+}
+.auth-form .oauth-form button[type="submit"]:hover { background: var(--card-bg); border-color: var(--glow-ring); filter: none; }
 @media (max-width: 768px) {
     .auth-split { grid-template-columns: 1fr; }
     .auth-art { display: none; }
