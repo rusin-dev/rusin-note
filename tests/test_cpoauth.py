@@ -273,6 +273,60 @@ class TestCPOAuth:
         expect(service.get_account("cpoauth", "cp-env") is not None, "账号已创建并绑定")
 
 
+class TestOAuthHttpClient:
+    """HTTP 客户端：必须带显式 UA（Cloudflare 会拦 urllib 默认 UA，见 Error 1010）。"""
+
+    def test_default_user_agent_is_set(self, monkeypatch):
+        logger.info("=== [K] 所有 Provider 请求都带自定义 User-Agent ===")
+        captured = {}
+
+        class _Resp:
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, _n=-1):
+                return b"{}"
+
+        def _fake_urlopen(req, timeout=None):
+            captured["ua"] = req.get_header("User-agent")
+            return _Resp()
+
+        monkeypatch.setattr(service.urllib.request, "urlopen", _fake_urlopen)
+        service._http("https://www.cpoauth.com/api/oauth/userinfo")
+        ua = captured.get("ua") or ""
+        expect(bool(ua), "请求带 User-Agent")
+        expect("Python-urllib" not in ua, "不使用 urllib 默认 UA（会被 Cloudflare 403）")
+
+    def test_caller_user_agent_wins(self, monkeypatch):
+        logger.info("=== [L] 调用方显式 UA 优先（GitHub API 等有要求） ===")
+        captured = {}
+
+        class _Resp:
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, _n=-1):
+                return b"{}"
+
+        def _fake_urlopen(req, timeout=None):
+            captured["ua"] = req.get_header("User-agent")
+            return _Resp()
+
+        monkeypatch.setattr(service.urllib.request, "urlopen", _fake_urlopen)
+        service._http("https://api.example.com/", headers={"User-Agent": "custom-agent/2"})
+        expect(captured.get("ua") == "custom-agent/2", "显式 UA 覆盖默认值")
+
+
 @pytest.mark.parametrize("password", [DEFAULT_PASSWORD])
 def test_default_password_constant(password):
     """守卫：辅助函数默认口令未被改动（避免其他用例隐式失效）。"""

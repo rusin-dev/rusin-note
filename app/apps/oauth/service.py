@@ -171,9 +171,18 @@ def make_pkce() -> tuple[str, str]:
 
 
 # ---------- HTTP 客户端（标准库） ----------
+# 必须显式设置 User-Agent：urllib 默认的 ``Python-urllib/x.y`` 会被不少Provider
+# 前面的 Cloudflare WAF 以 Error 1010 / 403 拦截（cpoauth 实测如此），表现为
+# 令牌交换阶段抛 HTTPError 403，用户只看到「第三方登录失败，请稍后重试」。
+_DEFAULT_UA = "RusinNote/1.0 (+https://note.rusin7.com)"
+
+
 def _http(url: str, method: str = "GET", headers: dict | None = None,
           body: bytes | None = None, timeout: int | None = None):
-    request = urllib.request.Request(url, data=body, headers=headers or {}, method=method)
+    hdrs = {"User-Agent": _DEFAULT_UA}
+    if headers:
+        hdrs.update(headers)          # 调用方显式传入的 UA 优先（如 GitHub API 要求）
+    request = urllib.request.Request(url, data=body, headers=hdrs, method=method)
     with urllib.request.urlopen(request, timeout=timeout or config.OAUTH_TIMEOUT_SECONDS) as resp:
         raw = resp.read(256 * 1024)
         return raw, resp.headers.get("Content-Type", "")

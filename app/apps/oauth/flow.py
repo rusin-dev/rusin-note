@@ -23,6 +23,7 @@ from __future__ import annotations
 import os
 import secrets
 import time
+import urllib.error
 import urllib.parse
 
 from flask import Blueprint, abort, g, redirect, request, session, url_for
@@ -156,7 +157,16 @@ def _handle_callback(provider: str):
                                       stored.get("verifier"))
         profile = service.fetch_profile(provider, token)
     except Exception as e:  # noqa: BLE001 - 统一降级为用户可见错误
-        logger.error(f"[错误] OAuth 流程失败（provider={provider}）: {e}")
+        # HTTPError 只有一句「HTTP Error 403」，排障时无法区分是令牌端点还是
+        # userinfo、 Provider 到底回了什么，这里附带状态码与响应片段（不记请求体/密钥）。
+        detail = ""
+        if isinstance(e, urllib.error.HTTPError):
+            try:
+                detail = " | 响应: " + e.read(300).decode("utf-8", "replace")
+            except Exception:  # noqa: BLE001 - 响应体不可读时不影响主流程
+                pass
+        logger.error(f"[错误] OAuth 流程失败（provider={provider}）: "
+                     f"{type(e).__name__}: {e}{detail}")
         return _login_error("err_oauth_failed")
 
     uid = profile.get("uid")
